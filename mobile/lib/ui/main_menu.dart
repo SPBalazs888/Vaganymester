@@ -70,6 +70,39 @@ class _MainMenuState extends State<MainMenu> {
                             style: const TextStyle(
                                 color: Color(0xFFB3CEDB), fontSize: 12)),
                           const SizedBox(height: 14),
+                          if (loggedIn) ...[
+                            const Text('JÁTÉKMÓD', style: TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 12,
+                                letterSpacing: 1)),
+                            const SizedBox(height: 8),
+                            SegmentedButton<bool>(
+                              segments: const [
+                                ButtonSegment<bool>(
+                                  value: false,
+                                  icon: Icon(Icons.sports_esports_outlined),
+                                  label: Text('ARCADE'),
+                                ),
+                                ButtonSegment<bool>(
+                                  value: true,
+                                  icon: Icon(Icons.local_fire_department_outlined),
+                                  label: Text('HARDCORE'),
+                                ),
+                              ],
+                              selected: {widget.store.riskMode},
+                              onSelectionChanged: (selection) =>
+                                  widget.store.setRisk(selection.first),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              widget.store.riskMode
+                                  ? 'Hardcore: a veszélyes indítás ütközést és életvesztést okozhat.'
+                                  : 'Arcade: a biztonsági ellenőrzés megakadályozza a veszélyes indítást.',
+                              style: const TextStyle(
+                                  color: Color(0xFFB3CEDB), fontSize: 11),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+
                           if (!loggedIn) ...[
                             TextField(
                               controller: _name,
@@ -155,7 +188,7 @@ Future<void> showSettings(BuildContext context, SessionStore store) async {
                 onChanged: store.setAuto,
               ),
               SwitchListTile(
-                title: const Text('Kockázatos játékmód'),
+                title: const Text('Hardcore mód'),
                 subtitle: const Text(
                   'Veszélyes indításkor ütközés és életvesztés is lehet'),
                 value: store.riskMode,
