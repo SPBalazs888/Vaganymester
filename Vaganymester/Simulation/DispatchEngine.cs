@@ -47,9 +47,11 @@ public sealed class DispatchEngine : BindableBase
         set
         {
             if (Set(ref _safetyEnabled, value))
+            {
                 Log(value ? "Biztonságos üzem: vágányút-ellenőrzés BE." :
                     "FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", value ? "success" : "danger");
                 Raise(nameof(GameModeText));
+            }
             }
         }
     }
