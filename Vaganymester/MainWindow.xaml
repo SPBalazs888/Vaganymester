@@ -118,10 +118,6 @@
                                 <TextBlock Canvas.Left="35" Canvas.Top="10" Text="NYUGATI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
                                 <TextBlock Canvas.Left="1025" Canvas.Top="10" Text="KELETI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
                                 <TextBlock Canvas.Left="488" Canvas.Top="14" Text="KŐRÖSPATAK ÁLLOMÁS" FontSize="18" FontWeight="Bold" Foreground="#C9E1EF"/>
-                                <TextBlock Canvas.Left="38" Canvas.Top="92" Text="{Binding WestSectionLabel}" Foreground="{Binding WestSectionBrush}" FontSize="12" FontWeight="Bold"/>
-                                <TextBlock Canvas.Left="1013" Canvas.Top="92" Text="{Binding EastSectionLabel}" Foreground="{Binding EastSectionBrush}" FontSize="12" FontWeight="Bold"/>
-                                <TextBlock Canvas.Left="509" Canvas.Top="111" Text="{Binding Track1SectionLabel}" Foreground="{Binding Track1SectionBrush}" FontSize="12" FontWeight="Bold"/>
-                                <TextBlock Canvas.Left="510" Canvas.Top="355" Text="{Binding Track2SectionLabel}" Foreground="{Binding Track2SectionBrush}" FontSize="12" FontWeight="Bold"/>
                                 <TextBlock Canvas.Left="36" Canvas.Top="236" Text="A VONAL" Foreground="#7894A5"/>
                                 <TextBlock Canvas.Left="1027" Canvas.Top="236" Text="B VONAL" Foreground="#7894A5"/>
 
@@ -130,8 +126,8 @@
                                 <Rectangle Canvas.Left="451" Canvas.Top="344" Width="251" Height="11" Fill="#415667" RadiusX="4" RadiusY="4"/>
                                 <TextBlock Canvas.Left="523" Canvas.Top="239" Text="1. PERON" Foreground="#AEC7D8" FontSize="11"/>
                                 <TextBlock Canvas.Left="523" Canvas.Top="327" Text="2. PERON" Foreground="#AEC7D8" FontSize="11"/>
-                                <TextBlock Canvas.Left="487" Canvas.Top="163" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#B0C7D4" FontSize="13"/>
-                                <TextBlock Canvas.Left="505" Canvas.Top="287" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#B0C7D4" FontSize="13"/>
+                                <TextBlock Canvas.Left="487" Canvas.Top="143" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#B0C7D4" FontSize="13"/>
+                                <TextBlock Canvas.Left="505" Canvas.Top="267" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#B0C7D4" FontSize="13"/>
 
                                 <!-- Vasúti pálya: két sín és kitérő -->
                                 <Path Data="M 28,195 L 1170,195" Stroke="#344653" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
@@ -155,6 +151,30 @@
                                 <Rectangle Canvas.Left="235" Canvas.Top="317" Width="26" Height="7" Fill="#48DFAF"/>
                                 <TextBlock Canvas.Left="270" Canvas.Top="314" Text="aktív váltóút" Foreground="#A6C3D4"/>
                             </Canvas>
+
+                            <ItemsControl ItemsSource="{Binding TrackSections}" Width="1200" Height="370" IsHitTestVisible="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left" Value="{Binding CanvasLeft}"/>
+                                        <Setter Property="Canvas.Top" Value="{Binding CanvasTop}"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Width="108" Background="#101D27" BorderBrush="{Binding StatusBrush}"
+                                                BorderThickness="1" CornerRadius="3" Padding="3,2" ToolTip="{Binding Description}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Code}" Foreground="#A8C0D0" FontSize="8" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding StateText}" Foreground="{Binding StatusBrush}"
+                                                           FontSize="8" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
                             <ItemsControl ItemsSource="{Binding Signals}" Width="1200" Height="370">
                                 <ItemsControl.ItemsPanel>

@@ -15,10 +15,11 @@ public sealed class DispatchEngine : BindableBase
     private const double TurnoutTravelSeconds = 1.5;
 
     private sealed record PendingRoute(Signal Start, string DestinationCode, Turnout? Turnout,
-        int TargetTrack, string Section, int Track, bool RequiresClearTrack);
+        int TargetTrack, string Section, int Track, bool RequiresClearTrack, string[] RouteSections);
 
     public ObservableCollection<Train> Trains { get; } = new();
     public ObservableCollection<Signal> Signals { get; } = new();
+    public ObservableCollection<TrackSection> TrackSections { get; } = new();
     public ObservableCollection<LineExit> LineExits { get; } = new();
     public ObservableCollection<Turnout> Turnouts { get; } = new();
     public ObservableCollection<Driver> Drivers { get; } = new();
@@ -159,26 +160,8 @@ public sealed class DispatchEngine : BindableBase
 
     public int ActiveCount => Trains.Count;
 
-    // A vonat által ténylegesen elfoglalt szakasz és a szabad jelzéssel beállított útvonal külön állapot.
+    // A vonat foglaltsága és az egyes vágányúti szakaszok lezárása külön állapot.
     private bool IsBusy(string section) => Trains.Any(t => Occupies(t, section));
-    private bool IsRouteSet(string section) =>
-        Trains.Any(t => t.PendingSection == section) ||
-        _routeReservations.Values.Contains(section);
-    private string SectionLabel(string section, string name) => IsBusy(section)
-        ? $"{name}: FOGLALT"
-        : IsRouteSet(section) ? $"{name}: ÚTVONAL BEÁLLÍTVA" : $"{name}: SZABAD";
-    private Brush SectionBrush(string section) => IsBusy(section)
-        ? Brushes.Salmon
-        : IsRouteSet(section) ? Brushes.Goldenrod : Brushes.MediumSpringGreen;
-
-    public string WestSectionLabel => SectionLabel("NYUGAT", "NYUGATI BLOKK");
-    public string EastSectionLabel => SectionLabel("KELET", "KELETI BLOKK");
-    public string Track1SectionLabel => SectionLabel("VÁGÁNY 1", "1. VÁGÁNY");
-    public string Track2SectionLabel => SectionLabel("VÁGÁNY 2", "2. VÁGÁNY");
-    public Brush WestSectionBrush => SectionBrush("NYUGAT");
-    public Brush EastSectionBrush => SectionBrush("KELET");
-    public Brush Track1SectionBrush => SectionBrush("VÁGÁNY 1");
-    public Brush Track2SectionBrush => SectionBrush("VÁGÁNY 2");
     public Brush Track1RouteBrush => _routeTracks.Values.Contains(0)
         ? Brushes.LimeGreen : Brushes.Transparent;
     public Brush Track2RouteBrush => _routeTracks.Values.Contains(1)
@@ -186,10 +169,12 @@ public sealed class DispatchEngine : BindableBase
 
     private void RefreshSectionIndicators()
     {
-        Raise(nameof(WestSectionLabel)); Raise(nameof(WestSectionBrush));
-        Raise(nameof(EastSectionLabel)); Raise(nameof(EastSectionBrush));
-        Raise(nameof(Track1SectionLabel)); Raise(nameof(Track1SectionBrush));
-        Raise(nameof(Track2SectionLabel)); Raise(nameof(Track2SectionBrush));
+        foreach (TrackSection section in TrackSections)
+        {
+            Train? occupyingTrain = Trains.FirstOrDefault(train => Occupies(train, section));
+            bool routeReserved = _routeLockedSections.Values.Any(locked => locked.Contains(section.Code));
+            section.UpdateState(occupyingTrain != null, occupyingTrain?.Number, routeReserved);
+        }
         Raise(nameof(Track1RouteBrush)); Raise(nameof(Track2RouteBrush));
     }
 
@@ -205,6 +190,8 @@ public sealed class DispatchEngine : BindableBase
     private readonly Dictionary<string, string> _routeDestinations = new();
     private readonly Dictionary<string, int> _routeTracks = new();
     private readonly Dictionary<string, PendingRoute> _pendingRoutes = new();
+    private readonly Dictionary<string, HashSet<string>> _routeLockedSections = new();
+    private readonly Dictionary<string, Train> _routeTrains = new();
     private readonly Dictionary<Turnout, double> _turnoutMoveRemaining = new();
 
     public int WaitingCount => Timetable.Count(p => !p.Spawned && p.DueSecond <= _elapsed) + _manualQueue.Count;
@@ -232,6 +219,7 @@ public sealed class DispatchEngine : BindableBase
     {
         Trains.Clear();
         Signals.Clear();
+        TrackSections.Clear();
         LineExits.Clear();
         Turnouts.Clear();
         Drivers.Clear();
@@ -244,6 +232,8 @@ public sealed class DispatchEngine : BindableBase
         _routeDestinations.Clear();
         _routeTracks.Clear();
         _pendingRoutes.Clear();
+        _routeLockedSections.Clear();
+        _routeTrains.Clear();
         _turnoutMoveRemaining.Clear();
         RouteStartSignal = null;
         SelectedRouteDestinationCode = null;
@@ -256,6 +246,15 @@ public sealed class DispatchEngine : BindableBase
         CollisionCount = 0;
         IsRunning = true;
         SystemMessage = "Szolgálat átvéve. A jelzők megállj állásban; a menetrend rögzítve.";
+
+        TrackSections.Add(new TrackSection("S0", "Nyugati vonal", 35, 260, null, 48, 96));
+        TrackSections.Add(new TrackSection("S1", "Nyugati váltókörzet", 260, 415, null, 294, 96));
+        TrackSections.Add(new TrackSection("S2", "1. vágány – nyugati szakasz", 415, 570, 0, 485, 164));
+        TrackSections.Add(new TrackSection("S3", "1. vágány – keleti szakasz", 570, 745, 0, 604, 164));
+        TrackSections.Add(new TrackSection("S4", "2. vágány – nyugati szakasz", 415, 570, 1, 485, 289));
+        TrackSections.Add(new TrackSection("S5", "2. vágány – keleti szakasz", 570, 745, 1, 604, 289));
+        TrackSections.Add(new TrackSection("S6", "Keleti váltókörzet", 745, 960, null, 796, 96));
+        TrackSections.Add(new TrackSection("S7", "Keleti vonal", 960, 1180, null, 1018, 96));
 
         Drivers.Add(new Driver("Kovács András", "22 év gyakorlat", 1.15, "MV-101"));
         Drivers.Add(new Driver("Szabó Anna", "13 év gyakorlat", 1.10, "MV-204"));
@@ -326,6 +325,7 @@ public sealed class DispatchEngine : BindableBase
         // A már közlekedő szerelvények és távozások feldolgozása megelőzi az új belépéseket.
         foreach (var train in Trains.ToList())
             MoveTrain(train, dt);
+        UpdateActiveRouteProgress();
         DetectCollisions();
         CompleteDepartures();
         ProcessWaitingTrains();
@@ -487,8 +487,7 @@ public sealed class DispatchEngine : BindableBase
 
     public bool CanStartRouteAt(Signal? signal) => signal != null &&
         (signal.Code is "N-BE" or "K-BE" or "V1-K" or "V2-K" or "V1-N" or "V2-N") &&
-        !signal.IsGreen && !_routeReservations.ContainsKey(signal.Code) &&
-        !_routeDestinations.ContainsValue(signal.Code);
+        !signal.IsGreen && !_routeReservations.ContainsKey(signal.Code);
 
     public bool CanUseAsRouteDestination(Signal? destination) => RouteStartSignal != null &&
         destination != null && SelectedRouteDestinationCode == null &&
@@ -626,18 +625,14 @@ public sealed class DispatchEngine : BindableBase
         }
         PendingRoute routePlan = plan!;
 
-        if (_routeReservations.Any(route => route.Value == routePlan.Section))
+        HashSet<string> requestedSections = routePlan.RouteSections.ToHashSet(StringComparer.Ordinal);
+        var conflictingRoute = _routeLockedSections.FirstOrDefault(route =>
+            route.Value.Overlaps(requestedSections));
+        if (!string.IsNullOrEmpty(conflictingRoute.Key))
         {
-            SystemMessage = $"{routePlan.Section}: erre a szakaszra már van beállított vagy folyamatban lévő vágányút.";
-            Log($"{start.Code} → {destinationCode}: vágányút elutasítva, a cél szakasz már le van foglalva.", "warning");
-            return false;
-        }
-
-        if (_routeTracks.Values.Contains(routePlan.Track))
-        {
-            string trackName = routePlan.Track == 0 ? "I. vágány" : "II. vágány";
-            SystemMessage = $"{trackName}: már másik vágányút része.";
-            Log($"{start.Code} → {destinationCode}: vágányút elutasítva, a {trackName} már foglalt vágányúttal érintett.", "warning");
+            string blockedSections = string.Join(", ", conflictingRoute.Value.Intersect(requestedSections));
+            SystemMessage = $"A kért vágányút szakaszai már le vannak zárva: {blockedSections}.";
+            Log($"{start.Code} → {destinationCode}: vágányút elutasítva, közös lezárt szakasz: {blockedSections}.", "warning");
             return false;
         }
 
@@ -664,6 +659,7 @@ public sealed class DispatchEngine : BindableBase
         _routeDestinations[start.Code] = destinationCode;
         _routeTracks[start.Code] = routePlan.Track;
         _pendingRoutes[start.Code] = routePlan;
+        _routeLockedSections[start.Code] = requestedSections;
         UpdateTurnoutLocks();
         UpdateRouteRoles();
         RefreshSectionIndicators();
@@ -687,20 +683,22 @@ public sealed class DispatchEngine : BindableBase
         {
             int track = Signals.First(signal => signal.Code == destinationCode).Track;
             plan = new PendingRoute(start, destinationCode, WestTurnout, track,
-                track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2", track, true);
+                track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2", track, true,
+                track == 0 ? ["S1", "S2", "S3"] : ["S1", "S4", "S5"]);
         }
         else if (start.Code == "K-BE" && (destinationCode is "V1-N" or "V2-N"))
         {
             int track = Signals.First(signal => signal.Code == destinationCode).Track;
             plan = new PendingRoute(start, destinationCode, EastTurnout, track,
-                track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2", track, true);
+                track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2", track, true,
+                track == 0 ? ["S6", "S3", "S2"] : ["S6", "S5", "S4"]);
         }
         else if ((start.Code is "V1-K" or "V2-K") && destinationCode == "KE-KI")
             plan = new PendingRoute(start, destinationCode, EastTurnout, start.Track,
-                "KELET", start.Track, false);
+                "KELET", start.Track, false, ["S6", "S7"]);
         else if ((start.Code is "V1-N" or "V2-N") && destinationCode == "NY-KI")
             plan = new PendingRoute(start, destinationCode, WestTurnout, start.Track,
-                "NYUGAT", start.Track, false);
+                "NYUGAT", start.Track, false, ["S1", "S0"]);
 
         if (plan == null)
         {
@@ -764,9 +762,11 @@ public sealed class DispatchEngine : BindableBase
         RouteSummary = string.Join("    |    ", _routeReservations.Select(route =>
         {
             string destination = _routeDestinations.GetValueOrDefault(route.Key, "?");
-            string state = _pendingRoutes.ContainsKey(route.Key)
-                ? "BEÁLLÍTÁS FOLYAMATBAN"
-                : Signals.FirstOrDefault(signal => signal.Code == route.Key)?.IsGreen == true
+            string state = _routeTrains.ContainsKey(route.Key)
+                ? "VONAT A MENETBEN"
+                : _pendingRoutes.ContainsKey(route.Key)
+                    ? "BEÁLLÍTÁS FOLYAMATBAN"
+                    : Signals.FirstOrDefault(signal => signal.Code == route.Key)?.IsGreen == true
                     ? "LEZÁRVA / JELZŐ SZABAD"
                     : "LEZÁRVA / MEGÁLLJ";
             return $"{route.Key} → {destination}   {state}";
@@ -851,6 +851,8 @@ public sealed class DispatchEngine : BindableBase
         _routeReservations.Remove(startCode);
         _routeDestinations.Remove(startCode);
         _routeTracks.Remove(startCode);
+        _routeLockedSections.Remove(startCode);
+        _routeTrains.Remove(startCode);
         UpdateTurnoutLocks();
         UpdateRouteRoles();
         RefreshSectionIndicators();
@@ -883,6 +885,49 @@ public sealed class DispatchEngine : BindableBase
         };
     }
 
+    private static bool Occupies(Train train, TrackSection section)
+    {
+        if (section.Track.HasValue && train.Track != section.Track.Value) return false;
+        double tail = train.X - train.Direction * Train.Length;
+        double min = Math.Min(train.X, tail);
+        double max = Math.Max(train.X, tail);
+        return min < section.EndPosition && max > section.StartPosition;
+    }
+
+    private void UpdateActiveRouteProgress()
+    {
+        bool changed = false;
+        foreach (var (startCode, train) in _routeTrains.ToList())
+        {
+            if (!_routeLockedSections.TryGetValue(startCode, out HashSet<string>? lockedSections)) continue;
+            foreach (string sectionCode in lockedSections.ToList())
+            {
+                TrackSection? section = TrackSections.FirstOrDefault(item => item.Code == sectionCode);
+                if (section == null) continue;
+
+                bool tailCleared = train.Direction > 0
+                    ? train.X - Train.Length >= section.EndPosition
+                    : train.X + Train.Length <= section.StartPosition;
+                if (tailCleared) changed |= lockedSections.Remove(sectionCode);
+            }
+
+            if (lockedSections.Count != 0) continue;
+            _routeLockedSections.Remove(startCode);
+            _routeReservations.Remove(startCode);
+            _routeDestinations.Remove(startCode);
+            _routeTracks.Remove(startCode);
+            _pendingRoutes.Remove(startCode);
+            _routeTrains.Remove(startCode);
+            changed = true;
+        }
+
+        if (!changed) return;
+        UpdateTurnoutLocks();
+        UpdateRouteRoles();
+        RefreshRouteSummary();
+        RefreshSectionIndicators();
+    }
+
     public void ToggleTurnout(Turnout? point)
     {
         if (point == null) return;
@@ -905,11 +950,11 @@ public sealed class DispatchEngine : BindableBase
         // A kijárati jelző előtt álló vonat még nem zárja le a kitérőt:
         // így a forgalmista ekkor is be tudja állítani a megfelelő kijárati vágányutat.
         WestTurnout.IsLocked = WestTurnout.IsMoving ||
-            _routeReservations.Keys.Any(code => code == "N-BE" || code.EndsWith("-N"))
+            _routeLockedSections.Values.Any(locked => locked.Contains("S1"))
             || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
                 (t.Direction > 0 ? t.X > 260 && t.X < 510 : t.X > 245 && t.X < 430));
         EastTurnout.IsLocked = EastTurnout.IsMoving ||
-            _routeReservations.Keys.Any(code => code == "K-BE" || code.EndsWith("-K"))
+            _routeLockedSections.Values.Any(locked => locked.Contains("S6"))
             || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
                 (t.Direction < 0 ? t.X > 665 && t.X < 960 : t.X > 745 && t.X < 910));
     }
@@ -1024,7 +1069,6 @@ public sealed class DispatchEngine : BindableBase
             train.PendingSection = null;
 
         train.UpdateLayout();
-        RefreshSectionIndicators();
         string state = train.ManualHold ? (train.Emergency ? "Vészfékezve" : "Forgalmi utasításra áll")
             : waitingAtRed && train.Speed < 5 ? "Vörös jelzőnél vár" : "Menetben";
         train.Status = state;
@@ -1051,15 +1095,17 @@ public sealed class DispatchEngine : BindableBase
             signal.IsGreen = false; // automatikus visszaállás a vonat elhaladása után
         }
         train.PendingSection = DestinationFor(signal);
-        _routeReservations.Remove(signal.Code);
-        _routeDestinations.Remove(signal.Code);
-        _routeTracks.Remove(signal.Code);
-        _pendingRoutes.Remove(signal.Code);
+        if (!violated && _routeReservations.ContainsKey(signal.Code))
+        {
+            _routeTrains[signal.Code] = train;
+            _pendingRoutes.Remove(signal.Code);
+        }
         if (signal.Code == "N-BE") train.Track = WestTurnout.Track;
         if (signal.Code == "K-BE") train.Track = EastTurnout.Track;
         UpdateTurnoutLocks();
         UpdateRouteRoles();
         RefreshRouteSummary();
+        RefreshSectionIndicators();
     }
 
     private void DetectCollisions()
