@@ -97,10 +97,11 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                                 <TextBlock Text="ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" FontWeight="Bold" FontSize="15"/>
-                        <TextBlock x:Name="MapHint" Grid.Column="1" Text="Kattints egy jelzőre a vágányút kezdőpontjának kiválasztásához" Foreground="#85A3B6" FontSize="12"/>
-                        <StackPanel x:Name="RouteCommandPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock x:Name="MapHint" Grid.Column="2" Text="Kattints egy jelzőre a vágányút kezdőpontjának kiválasztásához" Foreground="#85A3B6" FontSize="12" HorizontalAlignment="Right"/>
+                        <StackPanel x:Name="RouteCommandPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="{Binding SelectedRouteSummary}" Foreground="#F3D568" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <Button x:Name="PrepareRouteCommandButton" Content="VONATVÁGÁNYÚT" Click="PrepareRouteCommand_Click" Style="{StaticResource AccentButton}"/>
                             <Button x:Name="SendRouteCommandButton" Content="KÜLDÉS" Click="SendRouteCommand_Click" Style="{StaticResource AccentButton}" Visibility="Collapsed"/>
