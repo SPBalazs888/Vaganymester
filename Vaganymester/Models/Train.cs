@@ -18,10 +18,10 @@ public sealed class Train : BindableBase
     public string KindText => Type switch
     {
         TrainType.InterCity => "InterCity",
-        TrainType.Teher => "Tehervonat",
-        _ => "Személyvonat"
+        TrainType.Teher => UiLanguage.Text("Tehervonat", "Freight train"),
+        _ => UiLanguage.Text("Személyvonat", "Passenger train")
     };
-    public string DirectionText => Direction > 0 ? "Nyugat → Kelet" : "Kelet → Nyugat";
+    public string DirectionText => Direction > 0 ? UiLanguage.Text("Nyugat → Kelet", "West → East") : UiLanguage.Text("Kelet → Nyugat", "East → West");
     public Brush BodyBrush => Type switch
     {
         TrainType.InterCity => Brushes.Goldenrod,
@@ -35,7 +35,7 @@ public sealed class Train : BindableBase
     public int SeatCapacity => Carriages.Sum(c => c.Capacity);
     public int PassengerCount => Carriages.Sum(c => c.Occupied);
     public int FreeSeats => SeatCapacity - PassengerCount;
-    public string OccupancyText => SeatCapacity == 0 ? "Nincs utastér" : $"{100.0 * PassengerCount / SeatCapacity:0}%";
+    public string OccupancyText => SeatCapacity == 0 ? UiLanguage.Text("Nincs utastér", "No passenger interior") : $"{100.0 * PassengerCount / SeatCapacity:0}%";
     public void NotifyPassengerChanged()
     {
         Raise(nameof(SeatCapacity)); Raise(nameof(PassengerCount));
@@ -68,7 +68,7 @@ public sealed class Train : BindableBase
         }
     }
 
-    private string _status = "Bejelentkezett";
+    private string _status = UiLanguage.Text("Bejelentkezett", "Checked in");
     public string Status { get => _status; set => Set(ref _status, value); }
 
     private bool _manualHold;
@@ -85,7 +85,7 @@ public sealed class Train : BindableBase
 
     public string? PendingSection { get; set; }
     public string SpeedLabel => $"{Math.Round(Speed * 1.1):0} km/h";
-    public string TrackLabel => Track < 0 ? "Nyílt vonal" : $"{Track + 1}. vágány";
+    public string TrackLabel => Track < 0 ? UiLanguage.Text("Nyílt vonal", "Open line") : (UiLanguage.IsEnglish ? $"Track {Track + 1}" : $"{Track + 1}. vágány");
 
     private double _canvasLeft;
     public double CanvasLeft { get => _canvasLeft; private set => Set(ref _canvasLeft, value); }

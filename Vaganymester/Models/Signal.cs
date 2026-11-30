@@ -24,7 +24,7 @@ public sealed class Signal : BindableBase
         }
     }
 
-    public string Aspect => IsGreen ? "SZABAD" : "MEGÁLLJ";
+    public string Aspect => IsGreen ? UiLanguage.Text("SZABAD", "CLEAR") : UiLanguage.Text("MEGÁLLJ", "STOP");
     public Brush LampBrush => IsGreen ? Brushes.LimeGreen : Brushes.OrangeRed;
 
     public Signal(string code, string description, double position, int direction,

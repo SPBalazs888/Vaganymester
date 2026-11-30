@@ -10,21 +10,19 @@ public sealed class GameModeDialog : Window
 
     public bool IsHardcore => _hardcoreOption.IsChecked == true;
 
-    public GameModeDialog(bool isHardcore)
+    public GameModeDialog(bool isHardcore, bool chooseLanguage = false)
     {
-        Title = "Válassz játékmódot";
         Width = 470;
-        Height = 310;
+        SizeToContent = SizeToContent.Height;
         MinWidth = 430;
         MinHeight = 290;
         ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStartupLocation = chooseLanguage ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(Color.FromRgb(9, 23, 35));
         Foreground = new SolidColorBrush(Color.FromRgb(240, 246, 252));
 
         var arcadeOption = new RadioButton
         {
-            Content = "Arcade — biztonsági ellenőrzéssel",
             GroupName = "GameMode",
             IsChecked = !isHardcore,
             FontSize = 15,
@@ -32,7 +30,6 @@ public sealed class GameModeDialog : Window
         };
         _hardcoreOption = new RadioButton
         {
-            Content = "Hardcore — biztonsági ellenőrzés nélkül",
             GroupName = "GameMode",
             IsChecked = isHardcore,
             FontSize = 15,
@@ -46,17 +43,15 @@ public sealed class GameModeDialog : Window
             Margin = new Thickness(0, 10, 0, 18),
             MinHeight = 42
         };
-        void UpdateDescription(object? sender, RoutedEventArgs e) =>
+        void UpdateDescription() =>
             description.Text = IsHardcore
-                ? "A vágányút-ellenőrzés kikapcsol. A hibás utasítás balesetet okozhat."
-                : "A játék ellenőrzi a vágányutat, és megakadályozza a veszélyes utasításokat.";
-        arcadeOption.Checked += UpdateDescription;
-        _hardcoreOption.Checked += UpdateDescription;
-        UpdateDescription(this, new RoutedEventArgs());
+                ? UiLanguage.Text("A vágányút-ellenőrzés kikapcsol. A hibás utasítás balesetet okozhat.", "Route checks are disabled. An incorrect instruction can cause an accident.")
+                : UiLanguage.Text("A játék ellenőrzi a vágányutat, és megakadályozza a veszélyes utasításokat.", "The simulator checks routes and blocks unsafe instructions.");
+        arcadeOption.Checked += (_, _) => UpdateDescription();
+        _hardcoreOption.Checked += (_, _) => UpdateDescription();
 
         var startButton = new Button
         {
-            Content = "Játék indítása",
             MinWidth = 140,
             IsDefault = true,
             Style = (Style)Application.Current.FindResource("AccentButton")
@@ -65,7 +60,6 @@ public sealed class GameModeDialog : Window
 
         var cancelButton = new Button
         {
-            Content = "Mégse",
             MinWidth = 90,
             IsCancel = true
         };
@@ -79,17 +73,47 @@ public sealed class GameModeDialog : Window
         actions.Children.Add(startButton);
 
         var content = new StackPanel { Margin = new Thickness(24) };
-        content.Children.Add(new TextBlock
+        var heading = new TextBlock
         {
-            Text = "VÁLASSZ JÁTÉKMÓDOT",
             FontSize = 20,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(0, 0, 0, 10)
-        });
+        };
+        content.Children.Add(heading);
+        if (chooseLanguage)
+        {
+            var languagePicker = new ComboBox
+            {
+                MinWidth = 140,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 8),
+                ItemsSource = new[] { "Magyar", "English" },
+                SelectedIndex = UiLanguage.IsEnglish ? 1 : 0
+            };
+            System.Windows.Automation.AutomationProperties.SetName(languagePicker, "Nyelv / Language");
+            languagePicker.SelectionChanged += (_, _) =>
+            {
+                UiLanguage.IsEnglish = languagePicker.SelectedIndex == 1;
+                UpdateLabels();
+            };
+            content.Children.Add(languagePicker);
+        }
         content.Children.Add(arcadeOption);
         content.Children.Add(_hardcoreOption);
         content.Children.Add(description);
         content.Children.Add(actions);
         Content = content;
+        UpdateLabels();
+
+        void UpdateLabels()
+        {
+            Title = UiLanguage.Text("Válassz játékmódot", "Choose a game mode");
+            heading.Text = UiLanguage.Text("VÁLASSZ JÁTÉKMÓDOT", "CHOOSE A GAME MODE");
+            arcadeOption.Content = UiLanguage.Text("Arcade — biztonsági ellenőrzéssel", "Arcade — with safety checks");
+            _hardcoreOption.Content = UiLanguage.Text("Hardcore — biztonsági ellenőrzés nélkül", "Hardcore — without safety checks");
+            startButton.Content = UiLanguage.Text("Játék indítása", "Start game");
+            cancelButton.Content = UiLanguage.Text("Mégse", "Cancel");
+            UpdateDescription();
+        }
     }
 }

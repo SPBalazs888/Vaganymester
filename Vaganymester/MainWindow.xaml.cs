@@ -19,12 +19,13 @@ public partial class MainWindow : Window
     private Rect _previousWindowBounds;
     private NeighborCommunicationWindow? _neighborWindow;
 
-    public MainWindow()
+    public MainWindow(bool isHardcore)
     {
         InitializeComponent();
+        Engine.SafetyEnabled = !isHardcore;
         DataContext = Engine;
         _previousWindowBounds = new Rect(Left, Top, Width, Height);
-        NeighborMessages.Add("Állomásközi üzenetek: a szomszédos állomások elérhetők.");
+        NeighborMessages.Add(UiLanguage.Text("Állomásközi üzenetek: a szomszédos állomások elérhetők.", "Station messages: neighboring stations are available."));
         AddNeighborCommunicationButton();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
@@ -41,15 +42,6 @@ public partial class MainWindow : Window
             foreach (Train oldTrain in e.OldItems)
                 if (_detailsWindows.TryGetValue(oldTrain, out var window)) window.Close();
         };
-    }
-
-    private void Window_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (!SelectGameMode())
-        {
-            Close();
-            return;
-        }
         _timer.Start();
     }
 
@@ -74,10 +66,10 @@ public partial class MainWindow : Window
 
         var button = new Button
         {
-            Content = "📨 Állomásközi üzenetek",
+            Content = UiLanguage.Text("📨 Állomásközi üzenetek", "📨 Station messages"),
             Margin = new Thickness(0, 0, 8, 0),
             Padding = new Thickness(10, 5, 10, 5),
-            ToolTip = "Üzenetek megtekintése és küldése a szomszédos állomásoknak"
+            ToolTip = UiLanguage.Text("Üzenetek megtekintése és küldése a szomszédos állomásoknak", "Read and send messages to neighboring stations")
         };
         button.Click += (_, _) => ShowNeighborCommunication();
         controls.Children.Insert(0, button);
@@ -126,8 +118,10 @@ public partial class MainWindow : Window
                 : oldX > exitSignalPosition && train.X <= exitSignalPosition;
             if (!hasPassedExit) continue;
 
-            string direction = train.Direction > 0 ? "kelet" : "nyugat";
-            AddNeighborMessage($"A(z) {train.Number} számú vonat elindult {direction} felé, a(z) {train.Track + 1}. vágányról.");
+            string direction = train.Direction > 0 ? UiLanguage.Text("kelet", "east") : UiLanguage.Text("nyugat", "west");
+            AddNeighborMessage(UiLanguage.IsEnglish
+                ? $"Train {train.Number} departed from track {train.Track + 1} toward the {direction}."
+                : $"A(z) {train.Number} számú vonat elindult {direction} felé, a(z) {train.Track + 1}. vágányról.");
         }
     }
 
