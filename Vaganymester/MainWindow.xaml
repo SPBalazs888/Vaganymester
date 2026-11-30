@@ -64,9 +64,11 @@
             </Border>
             <Border Grid.Column="3" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Padding="14,8">
                 <StackPanel>
-                    <TextBlock Text="VONAL / BIZTOSÍTÁS" Foreground="#9AB4C3" FontSize="11"/>
-                    <CheckBox Content="Vágányút-ellenőrzés bekapcsolva" FontSize="12"
-                              IsChecked="{Binding SafetyEnabled, Mode=TwoWay}"/>
+                    <TextBlock Text="JÁTÉKMÓD" Foreground="#9AB4C3" FontSize="11"/>
+                    <RadioButton Content="Arcade · biztonsági ellenőrzés" GroupName="GameMode"
+                                 FontSize="12" IsChecked="{Binding SafetyEnabled, Mode=TwoWay}"/>
+                    <RadioButton Content="Hardcore · ellenőrzés nélkül" GroupName="GameMode"
+                                 FontSize="12" Checked="HardcoreMode_Checked"/>
                 </StackPanel>
             </Border>
         </Grid>
