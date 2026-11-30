@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -385,28 +386,100 @@ public partial class MainWindow : Window
         AdvanceSimulation(Engine.Step);
     }
 
-    private void SignalSelection_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        bool isEntry = Engine.SelectedSignal?.Code is "N-BE" or "K-BE";
-        RouteTrackPicker.IsEnabled = isEntry;
-        RouteTrackLabel.Text = isEntry ? "CÉLVÁGÁNY (BEJÁRATI MENET)" : "KIJÁRATI VÁGÁNYÚT";
-    }
-
     private void Signal_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Signal signal }) Engine.SelectedSignal = signal;
+        if (sender is not Button { Tag: Signal signal } button) return;
+        Engine.SelectedSignal = signal;
+
+        var menu = CreateObjectMenu(button, signal.Code, signal.Description);
+        if (Engine.CanStartRouteAt(signal))
+        {
+            var start = CreateMenuItem("Start");
+            start.Click += (_, _) => Engine.SetRouteStart(signal);
+            menu.Items.Add(start);
+        }
+        if (Engine.RouteStartSignal == signal)
+        {
+            var cancelStart = CreateMenuItem("Start kijelölés törlése");
+            cancelStart.Click += (_, _) => Engine.CancelRouteStart();
+            menu.Items.Add(cancelStart);
+        }
+        if (Engine.CanUseAsRouteDestination(signal))
+        {
+            var destination = CreateMenuItem("Cél");
+            destination.Click += (_, _) => Engine.SetRouteDestination(signal);
+            menu.Items.Add(destination);
+        }
+        if (signal.IsGreen)
+        {
+            var stop = CreateMenuItem("Jelző Megállj!");
+            stop.Click += (_, _) => ConfirmStopSignal(signal);
+            menu.Items.Add(stop);
+        }
+        if (Engine.HasRouteFor(signal))
+        {
+            var release = CreateMenuItem("Vágányút oldása");
+            release.Click += (_, _) => Engine.ReleaseRoute(signal);
+            menu.Items.Add(release);
+        }
+        if (menu.Items.Count == 1)
+            menu.Items.Add(CreateMenuItem(signal.Aspect, enabled: false));
+        menu.IsOpen = true;
     }
-    private void SignalGreen_Click(object sender, RoutedEventArgs e) => Engine.RequestRoute(Engine.SelectedSignal, RouteTrackPicker.SelectedIndex);
-    private void SignalRed_Click(object sender, RoutedEventArgs e) => Engine.SetSignal(Engine.SelectedSignal, false);
+
+    private static ContextMenu CreateObjectMenu(Button button, string code, string description)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            Background = Brushes.Black,
+            Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 228)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(82, 91, 93))
+        };
+        var header = CreateMenuItem($"{code}  /  {description}", enabled: false);
+        header.Foreground = new SolidColorBrush(Color.FromRgb(255, 212, 94));
+        menu.Items.Add(header);
+        return menu;
+    }
+
+    private static MenuItem CreateMenuItem(string text, bool enabled = true) => new()
+    {
+        Header = text,
+        IsEnabled = enabled,
+        Background = Brushes.Black,
+        Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 228)),
+        Padding = new Thickness(12, 6, 28, 6)
+    };
+
+    private void ConfirmStopSignal(Signal signal)
+    {
+        if (!signal.IsGreen) return;
+        var answer = MessageBox.Show(this,
+            $"Visszaállítod a(z) {signal.Code} főjelzőt Megállj! állásba? A vágányút ettől még lezárva marad.",
+            "Jelző Megállj! – megerősítés", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer == MessageBoxResult.Yes) Engine.SetSignal(signal, false);
+    }
+
+    private void SignalStart_Click(object sender, RoutedEventArgs e) => Engine.SetRouteStart(Engine.SelectedSignal);
+    private void SignalDestination_Click(object sender, RoutedEventArgs e) => Engine.SetRouteDestination(Engine.SelectedSignal);
+    private void SignalRed_Click(object sender, RoutedEventArgs e)
+    {
+        if (Engine.SelectedSignal is Signal signal) ConfirmStopSignal(signal);
+    }
     private void ReleaseRoute_Click(object sender, RoutedEventArgs e) => Engine.ReleaseRoute(Engine.SelectedSignal);
 
     private void Turnout_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Turnout turnout })
-        {
-            Engine.SelectedTurnout = turnout;
-            Engine.ToggleTurnout(turnout);
-        }
+        if (sender is not Button { Tag: Turnout turnout } button) return;
+        Engine.SelectedTurnout = turnout;
+        var menu = CreateObjectMenu(button, turnout.Code, turnout.Description);
+        menu.Items.Add(CreateMenuItem($"Állás: {turnout.StateText}", enabled: false));
+        menu.Items.Add(CreateMenuItem($"Visszajelzés: {turnout.LockText}", enabled: false));
+        var set = CreateMenuItem("Állítás", enabled: !turnout.IsLocked && !turnout.IsMoving);
+        set.Click += (_, _) => Engine.ToggleTurnout(turnout);
+        menu.Items.Add(set);
+        menu.IsOpen = true;
     }
     private void ToggleTurnout_Click(object sender, RoutedEventArgs e) => Engine.ToggleTurnout(Engine.SelectedTurnout);
 
@@ -494,3 +567,4 @@ public partial class MainWindow : Window
         }
     }
 }
+

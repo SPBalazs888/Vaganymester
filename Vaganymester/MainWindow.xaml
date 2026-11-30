@@ -136,6 +136,8 @@
                                 <Path Data="M 325,195 L 415,318" Stroke="{Binding WestTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 <Path Data="M 740,195 L 830,195" Stroke="{Binding EastTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 <Path Data="M 740,318 L 830,195" Stroke="{Binding EastTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path Data="M 28,195 L 1170,195" Stroke="{Binding Track1RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
+                                <Path Data="M 28,195 L 325,195 L 415,318 L 740,318 L 830,195 L 1170,195" Stroke="{Binding Track2RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
                                 <Ellipse Canvas.Left="318" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <Ellipse Canvas.Left="823" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <TextBlock Canvas.Left="30" Canvas.Top="295" Text="JELMAGYARÁZAT" Foreground="#8AA6B7" FontSize="11"/>
@@ -169,6 +171,8 @@
                                                 </Border>
                                                 <TextBlock Text="{Binding Code}" HorizontalAlignment="Center"
                                                            FontSize="12" FontWeight="Bold" Foreground="#E3F2FA"/>
+                                                <TextBlock Text="{Binding RouteRole}" HorizontalAlignment="Center"
+                                                           FontSize="8" FontWeight="Bold" Foreground="#FFD45E"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -185,11 +189,12 @@
                                 </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding}" Click="Turnout_Click" Width="130" Height="56"
+                                        <Button Tag="{Binding}" Click="Turnout_Click" Width="130" Height="62"
                                                 Padding="5,2" Background="#253B4B" BorderBrush="#5E8397">
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Code}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="{Binding RouteText}" FontSize="10" TextWrapping="Wrap" TextAlignment="Center"/>
+                                                <TextBlock Text="{Binding Code}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding StateText}" FontSize="9" TextWrapping="Wrap" TextAlignment="Center"/>
+                                                <TextBlock Text="{Binding LockText}" FontSize="8" Foreground="#FFD45E" TextAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -246,7 +251,7 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="12,13">
                                 <TextBlock Text="Kijelölt jelző" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <ListBox ItemsSource="{Binding Signals}" SelectedItem="{Binding SelectedSignal, Mode=TwoWay}" SelectionChanged="SignalSelection_Changed" Height="170">
+                                <ListBox ItemsSource="{Binding Signals}" SelectedItem="{Binding SelectedSignal, Mode=TwoWay}" Height="170">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Grid>
@@ -258,17 +263,14 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <StackPanel Orientation="Horizontal" Margin="0,9,0,5">
-                                    <Button Content="VÁGÁNYÚT KÉRÉSE" Click="SignalGreen_Click" Style="{StaticResource AccentButton}" Width="180"/>
-                                    <Button Content="●  MEGÁLLJ" Click="SignalRed_Click" Style="{StaticResource DangerButton}" Width="147"/>
+                                <WrapPanel Margin="0,9,0,5">
+                                    <Button Content="START" Click="SignalStart_Click" Width="82"/>
+                                    <Button Content="CÉL" Click="SignalDestination_Click" Width="70"/>
+                                    <Button Content="JELZŐ MEGÁLLJ!" Click="SignalRed_Click" Style="{StaticResource DangerButton}" Width="145"/>
                                     <Button Content="VÁGÁNYÚT OLDÁSA" Click="ReleaseRoute_Click"/>
-                                </StackPanel>
+                                </WrapPanel>
                                 <Separator Margin="0,7" Background="#37505F"/>
-                                <TextBlock x:Name="RouteTrackLabel" Text="CÉLVÁGÁNY (BEJÁRATI MENET)" FontSize="11" FontWeight="Bold" Foreground="#9AB6C6" Margin="0,2,0,4"/>
-                                <ComboBox x:Name="RouteTrackPicker" SelectedIndex="0" Margin="2,0,2,8">
-                                    <ComboBoxItem Content="I. vágány"/>
-                                    <ComboBoxItem Content="II. vágány"/>
-                                </ComboBox>
+                                <TextBlock Text="{Binding RouteSummary}" FontSize="11" FontWeight="Bold" Foreground="#FFD45E" TextWrapping="Wrap" Margin="2,0,2,8"/>
                                 <TextBlock Text="Kijelölt váltó" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <ListBox ItemsSource="{Binding Turnouts}" SelectedItem="{Binding SelectedTurnout, Mode=TwoWay}" Height="86">
                                     <ListBox.ItemTemplate>
@@ -280,7 +282,7 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <Button Content="⇄  Váltó átállítása" Click="ToggleTurnout_Click" Margin="2,8"/>
+                                <Button Content="ÁLLÍTÁS" Click="ToggleTurnout_Click" Margin="2,8"/>
                                 <TextBlock Text="{Binding SelectedTurnout.LockText}" Foreground="#F1C982" FontWeight="Bold" Margin="4,0,0,0"/>
                                 <TextBlock x:Name="LockDescription" Text="Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át."
                                            TextWrapping="Wrap" Foreground="#98B3C1" FontSize="12" Margin="0,9,0,0"/>
@@ -419,3 +421,4 @@
         </Grid>
     </Grid>
 </Window>
+

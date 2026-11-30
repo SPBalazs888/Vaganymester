@@ -21,10 +21,23 @@ public sealed class Signal : BindableBase
             if (!Set(ref _isGreen, value)) return;
             Raise(nameof(Aspect));
             Raise(nameof(LampBrush));
+            Raise(nameof(AspectText));
         }
     }
 
-    public string Aspect => IsGreen ? "SZABAD" : "MEGÁLLJ";
+    private string _routeRole = "";
+    public string RouteRole
+    {
+        get => _routeRole;
+        set
+        {
+            if (!Set(ref _routeRole, value)) return;
+            Raise(nameof(AspectText));
+        }
+    }
+
+    public string Aspect => IsGreen ? "TOVÁBBHALADÁS" : "MEGÁLLJ!";
+    public string AspectText => string.IsNullOrEmpty(RouteRole) ? Aspect : $"{Aspect}  ·  {RouteRole}";
     public Brush LampBrush => IsGreen ? Brushes.LimeGreen : Brushes.OrangeRed;
 
     public Signal(string code, string description, double position, int direction,
@@ -39,3 +52,4 @@ public sealed class Signal : BindableBase
         CanvasTop = canvasTop;
     }
 }
+

@@ -12,7 +12,6 @@ public sealed class HardcoreToolsWindow : Window
 {
     private readonly DispatchEngine _engine;
     private readonly ListBox _signals;
-    private readonly ComboBox _routeTrack;
     private readonly ListBox _turnouts;
     private readonly ListBox _trains;
 
@@ -27,6 +26,7 @@ public sealed class HardcoreToolsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(Color.FromRgb(0, 0, 0));
         Foreground = new SolidColorBrush(Color.FromRgb(220, 225, 225));
+        DataContext = engine;
         AddDarkControlStyles();
 
         var tabs = new TabControl { Margin = new Thickness(8), Background = Brushes.Black };
@@ -34,16 +34,14 @@ public sealed class HardcoreToolsWindow : Window
         tabs.Items.Add(CreateTab("FORGALMI NAPLÓ", CreateJournal()));
 
         _signals = new ListBox { ItemsSource = engine.Signals, DisplayMemberPath = "Code", MinHeight = 130 };
-        _signals.SelectionChanged += (_, _) => UpdateRouteTrackState();
-        _routeTrack = new ComboBox { SelectedIndex = 0, Margin = new Thickness(0, 6, 0, 8) };
-        _routeTrack.Items.Add("I. vágány");
-        _routeTrack.Items.Add("II. vágány");
+        _signals.SelectionChanged += (_, _) => engine.SelectedSignal = _signals.SelectedItem as Signal;
         _turnouts = new ListBox { ItemsSource = engine.Turnouts, DisplayMemberPath = "Code", MinHeight = 100 };
         _trains = new ListBox { ItemsSource = engine.Trains, DisplayMemberPath = "Number", MinHeight = 130 };
+        _signals.SelectedItem = engine.SelectedSignal;
+        _turnouts.SelectedItem = engine.SelectedTurnout;
         tabs.Items.Add(CreateTab("JELZŐK, VÁLTÓK, VONATOK", CreateControls()));
         tabs.Items.Add(CreateTab("SZEMÉLYZET", CreateStaff()));
         Content = tabs;
-        UpdateRouteTrackState();
     }
 
     private static TabItem CreateTab(string header, UIElement content) => new()
@@ -164,16 +162,23 @@ public sealed class HardcoreToolsWindow : Window
         var signalPanel = new StackPanel { Margin = new Thickness(8) };
         signalPanel.Children.Add(Heading("JELZŐ / ÚTVONALKÉRÉS"));
         signalPanel.Children.Add(_signals);
-        signalPanel.Children.Add(new TextBlock { Text = "CÉLVÁGÁNY", Margin = new Thickness(0, 8, 0, 0) });
-        signalPanel.Children.Add(_routeTrack);
         var actions = new WrapPanel();
-        actions.Children.Add(ActionButton("VÁGÁNYÚT KÉRÉSE", (_, _) =>
-            _engine.RequestRoute(_signals.SelectedItem as Signal, _routeTrack.SelectedIndex)));
-        actions.Children.Add(ActionButton("MEGÁLLJ", (_, _) =>
-            _engine.SetSignal(_signals.SelectedItem as Signal, false)));
+        actions.Children.Add(ActionButton("START", (_, _) =>
+            _engine.SetRouteStart(_signals.SelectedItem as Signal)));
+        actions.Children.Add(ActionButton("CÉL", (_, _) =>
+            _engine.SetRouteDestination(_signals.SelectedItem as Signal)));
+        actions.Children.Add(ActionButton("JELZŐ MEGÁLLJ!", (_, _) => ConfirmSignalStop()));
         actions.Children.Add(ActionButton("ÚTVONAL OLDÁSA", (_, _) =>
             _engine.ReleaseRoute(_signals.SelectedItem as Signal)));
         signalPanel.Children.Add(actions);
+        var routeStatus = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(255, 212, 94)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(4, 8, 4, 0)
+        };
+        routeStatus.SetBinding(TextBlock.TextProperty, new Binding(nameof(DispatchEngine.RouteSummary)));
+        signalPanel.Children.Add(routeStatus);
         Grid.SetColumn(signalPanel, 0);
         Grid.SetRow(signalPanel, 0);
         panel.Children.Add(signalPanel);
@@ -238,10 +243,13 @@ public sealed class HardcoreToolsWindow : Window
         return list;
     }
 
-    private void UpdateRouteTrackState()
+    private void ConfirmSignalStop()
     {
-        bool entry = (_signals.SelectedItem as Signal)?.Code is "N-BE" or "K-BE";
-        _routeTrack.IsEnabled = entry;
+        if (_signals.SelectedItem is not Signal signal || !signal.IsGreen) return;
+        var result = MessageBox.Show(this,
+            $"Visszaállítod a(z) {signal.Code} főjelzőt Megállj! állásba? A vágányút lezárása külön marad.",
+            "Jelző Megállj! – megerősítés", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (result == MessageBoxResult.Yes) _engine.SetSignal(signal, false);
     }
 
     private static TextBlock Heading(string text) => new()
@@ -267,3 +275,4 @@ public sealed class HardcoreToolsWindow : Window
         return button;
     }
 }
+
