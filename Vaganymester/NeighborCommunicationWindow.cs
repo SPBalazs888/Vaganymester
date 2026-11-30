@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 
 namespace Vaganymester;
 
@@ -20,6 +19,10 @@ public sealed class NeighborCommunicationWindow : Window
         MinWidth = 400;
         MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = new System.Windows.Media.SolidColorBrush(
+            System.Windows.Media.Color.FromRgb(9, 23, 35));
+        Foreground = new System.Windows.Media.SolidColorBrush(
+            System.Windows.Media.Color.FromRgb(240, 246, 252));
 
         var layout = new DockPanel { Margin = new Thickness(12) };
         var composePanel = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 10, 0, 0) };
@@ -56,13 +59,13 @@ public sealed class NeighborCommunicationWindow : Window
         var messageList = new ListBox
         {
             ItemsSource = messages,
+            Background = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(16, 29, 39)),
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(240, 246, 252)),
             BorderThickness = new Thickness(0),
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
-        messageList.SetBinding(BackgroundProperty, new Binding("Background")
-        {
-            Source = this
-        });
         layout.Children.Add(messageList);
         Content = layout;
     }
