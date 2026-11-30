@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="VÁGÁNYMESTER | Forgalmi szolgálattevő szimulátor"
         Width="1580" Height="950" MinWidth="1180" MinHeight="760"
-        WindowStartupLocation="CenterScreen" KeyDown="Window_KeyDown"
+        WindowStartupLocation="CenterScreen" KeyDown="Window_KeyDown" Loaded="Window_Loaded"
         Background="{StaticResource Bg}" Foreground="{StaticResource Ink}">
     <Grid Margin="16">
         <Grid.RowDefinitions>
@@ -65,10 +65,9 @@
             <Border Grid.Column="3" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Padding="14,8">
                 <StackPanel>
                     <TextBlock Text="JÁTÉKMÓD" Foreground="#9AB4C3" FontSize="11"/>
-                    <RadioButton Content="Arcade · biztonsági ellenőrzés" GroupName="GameMode"
-                                 FontSize="12" IsChecked="{Binding SafetyEnabled, Mode=TwoWay}"/>
-                    <RadioButton Content="Hardcore · ellenőrzés nélkül" GroupName="GameMode"
-                                 FontSize="12" Checked="HardcoreMode_Checked"/>
+                    <TextBlock Text="{Binding GameModeText}" FontSize="18" FontWeight="Bold"
+                               Foreground="#F0F6FC" VerticalAlignment="Center"/>
+
                 </StackPanel>
             </Border>
         </Grid>

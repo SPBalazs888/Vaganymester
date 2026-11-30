@@ -20,6 +20,59 @@ class _MainMenuState extends State<MainMenu> {
     super.dispose();
   }
 
+  Future<void> _chooseModeAndStart() async {
+    var hardcore = widget.store.riskMode;
+    final selectedMode = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('VÁLASSZ JÁTÉKMÓDOT'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment<bool>(
+                    value: false,
+                    icon: Icon(Icons.sports_esports_outlined),
+                    label: Text('ARCADE'),
+                  ),
+                  ButtonSegment<bool>(
+                    value: true,
+                    icon: Icon(Icons.local_fire_department_outlined),
+                    label: Text('HARDCORE'),
+                  ),
+                ],
+                selected: {hardcore},
+                onSelectionChanged: (selection) => setDialogState(
+                    () => hardcore = selection.first),
+              ),
+              const SizedBox(height: 12),
+              Text(hardcore
+                  ? 'Hardcore: a veszélyes indítás ütközést és életvesztést okozhat.'
+                  : 'Arcade: a biztonsági ellenőrzés megakadályozza a veszélyes indítást.'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('MÉGSE'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, hardcore),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('JÁTÉK INDÍTÁSA'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selectedMode == null || !mounted) return;
+    await widget.store.setRisk(selectedMode);
+    if (mounted) widget.onStart();
+  }
+
   @override
   Widget build(BuildContext context) {
     final loggedIn = widget.store.playerName != null;
@@ -122,7 +175,7 @@ class _MainMenuState extends State<MainMenu> {
                             ),
                           ] else ...[
                             FilledButton.icon(
-                              onPressed: widget.onStart,
+                              onPressed: _chooseModeAndStart,
                               icon: const Icon(Icons.play_arrow),
                               label: const Text('ÚJ SZOLGÁLAT'),
                             ),
