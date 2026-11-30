@@ -14,19 +14,25 @@
         </Grid.RowDefinitions>
 
         <!-- Fejléc és szimulációvezérlés -->
-        <Grid Grid.Row="0" Margin="0,0,0,12">
+        <Grid x:Name="HeaderGrid" Grid.Row="0" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock FontSize="29" FontWeight="Bold" Text="VÁGÁNYMESTER"/>
-                <TextBlock Foreground="#91ADBC" FontSize="12" Text="KŐRÖSPATAK ÁLLOMÁS   /   VASÚTI FORGALOMIRÁNYÍTÓ KÖZPONT"/>
+            <StackPanel x:Name="HardcoreHeader" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                <TextBlock Text="KŐRÖSPATAK" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="KÖRZETI FORGALOMIRÁNYÍTÓ" FontSize="9" Foreground="#8C9699" HorizontalAlignment="Center"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Idő: " Foreground="#9FB8C7" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                <TextBlock Text="{Binding ClockText}" FontSize="23" FontWeight="Bold" FontFamily="Consolas" VerticalAlignment="Center" Margin="0,0,18,0"/>
-                <Button Content="{Binding RunButtonText}" Click="PlayPause_Click" Style="{StaticResource AccentButton}"/>
+            <TextBlock x:Name="HardcoreClock" Text="{Binding ClockText}" FontSize="12" FontFamily="Consolas" Foreground="#8C9699" VerticalAlignment="Center" Visibility="Collapsed"/>
+            <StackPanel x:Name="HeaderBrand" VerticalAlignment="Center">
+                <TextBlock x:Name="BrandTitle" FontSize="29" FontWeight="Bold" Text="VÁGÁNYMESTER"/>
+                <TextBlock x:Name="BrandSubtitle" Foreground="#91ADBC" FontSize="12" Text="KŐRÖSPATAK ÁLLOMÁS   /   VASÚTI FORGALOMIRÁNYÍTÓ KÖZPONT"/>
+            </StackPanel>
+            <StackPanel x:Name="HeaderControlPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="ClockPrefix" Text="Idő: " Foreground="#9FB8C7" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="ClockReadout" Text="{Binding ClockText}" FontSize="23" FontWeight="Bold" FontFamily="Consolas" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                <Button x:Name="RunPauseButton" Content="{Binding RunButtonText}" Click="PlayPause_Click" Style="{StaticResource AccentButton}"/>
+                <Button x:Name="HardcoreToolsButton" Content="ADATOK / VEZÉRLÉS" Click="Tools_Click"/>
                 <Button x:Name="StepButton" Content="+1 mp" ToolTip="A szimuláció egy másodperces léptetése" Click="Step_Click"/>
                 <Button x:Name="ResetButton" Content="↻  Újraindítás" Click="Reset_Click" Style="{StaticResource DangerButton}"/>
                 <TextBlock x:Name="SpeedLabel" Text="Sebesség:" Foreground="#9FB8C7" VerticalAlignment="Center" Margin="14,0,5,0"/>
@@ -37,7 +43,7 @@
         </Grid>
 
         <!-- Élő állomási állapot -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <Grid x:Name="SummaryGrid" Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
@@ -72,14 +78,14 @@
             </Border>
         </Grid>
 
-        <Grid Grid.Row="2" Margin="0,0,0,12">
+        <Grid x:Name="MainArea" Grid.Row="2" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="398"/>
             </Grid.ColumnDefinitions>
 
             <!-- Állomási térkép -->
-            <Border Grid.Column="0" CornerRadius="11" Background="#111F29" BorderBrush="#2C4655" BorderThickness="1" Margin="0,0,12,0" Padding="12">
+            <Border x:Name="TrackPanel" Grid.Column="0" CornerRadius="11" Background="#111F29" BorderBrush="#2C4655" BorderThickness="1" Margin="0,0,12,0" Padding="12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -87,7 +93,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" Margin="4,2,4,4">
+                    <Grid x:Name="MapHeading" Grid.Row="0" Margin="4,2,4,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -96,7 +102,7 @@
                         <TextBlock x:Name="MapHint" Grid.Column="1" Text="Vonat kiválasztása: szolgálati adatok megjelenítése" Foreground="#85A3B6" FontSize="12"/>
                     </Grid>
 
-                    <Viewbox Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                    <Viewbox x:Name="TrackViewbox" Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                         <Grid Width="1200" Height="370">
                             <Canvas Width="1200" Height="370" Background="#0D1922">
                                 <!-- Térkép koordináták -->
@@ -210,10 +216,10 @@
                         </Grid>
                     </Viewbox>
 
-                    <Border Grid.Row="2" Background="#1C303E" CornerRadius="6" Padding="10,9" Margin="0,3,0,10">
+                    <Border x:Name="SystemMessageBar" Grid.Row="2" Background="#1C303E" CornerRadius="6" Padding="10,9" Margin="0,3,0,10">
                         <StackPanel>
-                            <TextBlock Text="{Binding SystemMessage}" Foreground="#F0F6FC" TextWrapping="Wrap" FontSize="12"/>
-                            <TextBlock Text="{Binding WaitingSummary}" Foreground="#FBC87D" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="SystemMessageText" Text="{Binding SystemMessage}" Foreground="#F0F6FC" TextWrapping="Wrap" FontSize="12"/>
+                            <TextBlock x:Name="WaitingSummaryText" Text="{Binding WaitingSummary}" Foreground="#FBC87D" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
 
@@ -234,7 +240,7 @@
             </Border>
 
             <!-- Kezelőpult -->
-            <Border Grid.Column="1" Background="#14212D" BorderBrush="#304A5A" CornerRadius="11" BorderThickness="1" Padding="9">
+            <Border x:Name="OperationsPanel" Grid.Column="1" Background="#14212D" BorderBrush="#304A5A" CornerRadius="11" BorderThickness="1" Padding="9">
                 <TabControl>
                     <TabItem Header="JELZŐ / VÁLTÓ">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -376,7 +382,7 @@
         </Grid>
 
         <!-- Menetrend és forgalmi napló -->
-        <Grid Grid.Row="3">
+        <Grid x:Name="TimetableLogPanel" Grid.Row="3">
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.16*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Border Grid.Column="0" Background="#14212D" BorderBrush="#2F4858" BorderThickness="1" CornerRadius="9" Margin="0,0,10,0" Padding="10">
                 <DockPanel>

@@ -19,10 +19,9 @@ public sealed class NeighborCommunicationWindow : Window
         MinWidth = 400;
         MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new System.Windows.Media.SolidColorBrush(
-            System.Windows.Media.Color.FromRgb(9, 23, 35));
+        Background = System.Windows.Media.Brushes.Black;
         Foreground = new System.Windows.Media.SolidColorBrush(
-            System.Windows.Media.Color.FromRgb(240, 246, 252));
+            System.Windows.Media.Color.FromRgb(225, 228, 228));
 
         var layout = new DockPanel { Margin = new Thickness(12) };
         var composePanel = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 10, 0, 0) };
@@ -33,7 +32,12 @@ public sealed class NeighborCommunicationWindow : Window
             Content = "Küldés",
             MinWidth = 90,
             Margin = new Thickness(8, 0, 0, 0),
-            Padding = new Thickness(10, 5, 10, 5)
+            Padding = new Thickness(10, 5, 10, 5),
+            Background = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(24, 28, 29)),
+            Foreground = Foreground,
+            BorderBrush = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(83, 91, 93))
         };
         sendButton.Click += (_, _) => SendCurrentMessage();
         DockPanel.SetDock(sendButton, Dock.Right);
@@ -43,6 +47,13 @@ public sealed class NeighborCommunicationWindow : Window
         {
             MinHeight = 30,
             VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(8, 4, 8, 4),
+            Background = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(15, 18, 19)),
+            Foreground = Foreground,
+            BorderBrush = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(83, 91, 93)),
+            CaretBrush = Foreground,
             ToolTip = "Írd be a szomszédos állomásnak küldendő üzenetet"
         };
         _messageInput.KeyDown += (_, e) =>
@@ -60,10 +71,13 @@ public sealed class NeighborCommunicationWindow : Window
         {
             ItemsSource = messages,
             Background = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(16, 29, 39)),
+                System.Windows.Media.Color.FromRgb(0, 0, 0)),
             Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(240, 246, 252)),
-            BorderThickness = new Thickness(0),
+                System.Windows.Media.Color.FromRgb(220, 225, 225)),
+            BorderBrush = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(52, 59, 61)),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(8),
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         layout.Children.Add(messageList);

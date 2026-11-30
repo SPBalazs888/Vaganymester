@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private bool _hardcoreThemeApplied;
     private Rect _previousWindowBounds;
     private NeighborCommunicationWindow? _neighborWindow;
+    private HardcoreToolsWindow? _toolsWindow;
 
     public MainWindow()
     {
@@ -71,16 +72,27 @@ public partial class MainWindow : Window
     private void ApplyModePresentation(bool hardcore)
     {
         RestoreHardcoreTheme();
+        HardcoreHeader.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreClock.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HeaderBrand.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HeaderGrid.Margin = hardcore ? new Thickness(0) : new Thickness(0, 0, 0, 12);
         StepButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         SpeedLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         SpeedSlider.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         TimeFactorReadout.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        RunPauseButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ClockPrefix.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ClockReadout.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ClockReadout.FontSize = hardcore ? 15 : 23;
+        ClockReadout.Margin = hardcore ? new Thickness(0, 0, 12, 0) : new Thickness(0, 0, 18, 0);
+        ResetButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ResetButton.Content = hardcore ? "Szolgálat lezárása" : "↻  Újraindítás";
         if (hardcore) Engine.TimeFactor = 1;
 
         ArrivedStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         CollisionStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ModeStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        SummaryGrid.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumnSpan(ActiveStatusCard, hardcore ? 4 : 1);
 
         ExtraordinaryRequestBar.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
@@ -97,6 +109,40 @@ public partial class MainWindow : Window
 
         if (hardcore)
             foreach (var window in _detailsWindows.Values.ToList()) window.Close();
+
+        HardcoreToolsButton.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        MainLayout.Margin = hardcore ? new Thickness(0) : new Thickness(16);
+        MainLayout.RowDefinitions[0].Height = hardcore ? GridLength.Auto : new GridLength(70);
+        MainLayout.RowDefinitions[1].Height = hardcore ? new GridLength(1, GridUnitType.Star) : new GridLength(78);
+        MainLayout.RowDefinitions[2].Height = hardcore ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        MainLayout.RowDefinitions[3].Height = hardcore ? new GridLength(0) : new GridLength(236);
+        Grid.SetRow(MainArea, hardcore ? 1 : 2);
+        MainArea.Margin = hardcore ? new Thickness(0) : new Thickness(0, 0, 0, 12);
+        MainArea.ColumnDefinitions[1].Width = hardcore ? new GridLength(0) : new GridLength(398);
+        OperationsPanel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TimetableLogPanel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(TrackPanel, hardcore ? 2 : 1);
+        TrackPanel.Margin = hardcore ? new Thickness(0) : new Thickness(0, 0, 12, 0);
+        TrackPanel.Padding = hardcore ? new Thickness(0) : new Thickness(12);
+        MapHeading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TrackPanelGridRows(hardcore);
+        SystemMessageBar.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        MapHint.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        WaitingSummaryText.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        WindowStyle = hardcore ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        ResizeMode = hardcore ? ResizeMode.NoResize : ResizeMode.CanResize;
+        if (hardcore)
+        {
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            _toolsWindow?.Close();
+            WindowState = WindowState.Normal;
+            Width = 1580;
+            Height = 950;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
 
         if (!hardcore) return;
 
@@ -153,7 +199,31 @@ public partial class MainWindow : Window
                 tabs.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 80, 81));
             }
         }
+        CornerRadius previousTrackRadius = TrackPanel.CornerRadius;
+        Thickness previousTrackBorder = TrackPanel.BorderThickness;
+        Brush? previousTrackBackground = TrackPanel.Background;
+        Brush? previousTrackBorderBrush = TrackPanel.BorderBrush;
+        _themeRestorers.Add(() =>
+        {
+            TrackPanel.CornerRadius = previousTrackRadius;
+            TrackPanel.BorderThickness = previousTrackBorder;
+            TrackPanel.Background = previousTrackBackground;
+            TrackPanel.BorderBrush = previousTrackBorderBrush;
+        });
+        TrackPanel.CornerRadius = new CornerRadius(0);
+        TrackPanel.BorderThickness = new Thickness(0);
+        TrackPanel.Background = Brushes.Black;
+        TrackPanel.BorderBrush = Brushes.Black;
         _hardcoreThemeApplied = true;
+    }
+
+    private void TrackPanelGridRows(bool hardcore)
+    {
+        var rows = ((Grid)TrackPanel.Child).RowDefinitions;
+        rows[0].Height = hardcore ? new GridLength(0) : GridLength.Auto;
+        rows[1].Height = new GridLength(1, GridUnitType.Star);
+        rows[2].Height = hardcore ? new GridLength(0) : GridLength.Auto;
+        rows[3].Height = hardcore ? new GridLength(0) : GridLength.Auto;
     }
 
     private void ThemeWindow()
@@ -221,6 +291,19 @@ public partial class MainWindow : Window
         };
         _neighborWindow.Closed += (_, _) => _neighborWindow = null;
         _neighborWindow.Show();
+    }
+
+    private void Tools_Click(object sender, RoutedEventArgs e)
+    {
+        if (_toolsWindow is { IsVisible: true })
+        {
+            _toolsWindow.Activate();
+            return;
+        }
+
+        _toolsWindow = new HardcoreToolsWindow(Engine) { Owner = this };
+        _toolsWindow.Closed += (_, _) => _toolsWindow = null;
+        _toolsWindow.Show();
     }
 
     private void AddNeighborMessage(string message)
