@@ -228,7 +228,7 @@
                             <ComboBoxItem Content="Nyugatról érkezik"/>
                             <ComboBoxItem Content="Keletről érkezik"/>
                         </ComboBox>
-                        <ComboBox x:Name="TrainTypePicker" SelectedIndex="0" Width="133" Margin="0,0,7,0" Background="#E8F2F8" Foreground="#12283A">
+                        <ComboBox x:Name="TrainTypePicker" SelectedIndex="0" Width="133" Margin="0,0,7,0">
                             <ComboBoxItem Content="Személyvonat"/>
                             <ComboBoxItem Content="InterCity"/>
                             <ComboBoxItem Content="Tehervonat"/>
