@@ -301,8 +301,8 @@ public sealed class DispatchEngine : BindableBase
         LineExits.Add(new LineExit("NY-KI", "Nyugati vonali kijárat", "← VONAL", 14, 167));
         LineExits.Add(new LineExit("KE-KI", "Keleti vonali kijárat", "VONAL →", 1090, 167));
 
-        Turnouts.Add(new Turnout("W1", "Nyugati váltó", 305, 48));
-        Turnouts.Add(new Turnout("W2", "Keleti váltó", 800, 48));
+        Turnouts.Add(new Turnout("W1", "Nyugati váltó", 305, 48, hardcoreDisplay: !SafetyEnabled));
+        Turnouts.Add(new Turnout("W2", "Keleti váltó", 800, 48, hardcoreDisplay: !SafetyEnabled));
         SelectedSignal = Signals[0];
         SelectedTurnout = WestTurnout;
 
@@ -1335,4 +1335,5 @@ public sealed class DispatchEngine : BindableBase
         while (Journal.Count > 110) Journal.RemoveAt(Journal.Count - 1);
     }
 }
+
 

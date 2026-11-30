@@ -127,6 +127,10 @@ public partial class MainWindow : Window
         HardcoreTrack1Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTrack2Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTrack2Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        foreach (Turnout turnout in Engine.Turnouts) turnout.IsHardcoreDisplay = hardcore;
+        ArcadeTrainsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrainsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        TurnoutActionButton.Content = hardcore ? "ÁLLÍTÁS" : "⇄  Váltó átállítása";
         MapTitle.Text = hardcore ? "ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" : "ÉLŐ VÁGÁNYRAJZ";
         LockDescription.Text = hardcore
             ? "Kézi üzem: a szolgálattevő felel a vágányút szabadságának ellenőrzéséért és a jelző kezeléséért."
@@ -514,9 +518,14 @@ public partial class MainWindow : Window
     {
         if (sender is not Button { Tag: Turnout turnout } button) return;
         Engine.SelectedTurnout = turnout;
+        if (Engine.SafetyEnabled)
+        {
+            Engine.ToggleTurnout(turnout);
+            return;
+        }
         var menu = CreateObjectMenu(button, turnout.Code, turnout.Description);
         menu.Items.Add(CreateMenuItem($"Állás: {turnout.StateText}", enabled: false));
-        menu.Items.Add(CreateMenuItem($"Visszajelzés: {turnout.LockText}", enabled: false));
+        menu.Items.Add(CreateMenuItem($"Visszajelzés: {turnout.HardcoreLockText}", enabled: false));
         var set = CreateMenuItem("Állítás", enabled: !turnout.IsLocked && !turnout.IsMoving);
         set.Click += (_, _) => Engine.ToggleTurnout(turnout);
         menu.Items.Add(set);
@@ -608,4 +617,5 @@ public partial class MainWindow : Window
         }
     }
 }
+
 

@@ -17,6 +17,7 @@ public sealed class Turnout : BindableBase
         {
             if (!Set(ref _track, value)) return;
             Raise(nameof(RouteText));
+            Raise(nameof(HardcoreRouteText));
             Raise(nameof(StateText));
             Raise(nameof(StraightBrush));
             Raise(nameof(BranchBrush));
@@ -31,6 +32,7 @@ public sealed class Turnout : BindableBase
         {
             if (!Set(ref _isLocked, value)) return;
             Raise(nameof(LockText));
+            Raise(nameof(HardcoreLockText));
             Raise(nameof(StateText));
         }
     }
@@ -44,7 +46,15 @@ public sealed class Turnout : BindableBase
             if (!Set(ref _isMoving, value)) return;
             Raise(nameof(StateText));
             Raise(nameof(LockText));
+            Raise(nameof(HardcoreLockText));
         }
+    }
+
+    private bool _isHardcoreDisplay;
+    public bool IsHardcoreDisplay
+    {
+        get => _isHardcoreDisplay;
+        set => Set(ref _isHardcoreDisplay, value);
     }
 
     private int _targetTrack;
@@ -58,11 +68,13 @@ public sealed class Turnout : BindableBase
         }
     }
 
-    public string RouteText => Track == 0 ? "I. vágány / egyenes" : "II. vágány / kitérő";
+    public string RouteText => Track == 0 ? "1. vágány (egyenes)" : "2. vágány (kitérő)";
+    public string HardcoreRouteText => Track == 0 ? "I. vágány / egyenes" : "II. vágány / kitérő";
     public string StateText => IsMoving
         ? $"ÁLLÍTÁS ALATT → {(TargetTrack == 0 ? "egyenes" : "kitérő")}"
-        : RouteText;
-    public string LockText => IsMoving ? "ÁLLÍTÁS ALATT" : IsLocked ? "VÁGÁNYÚTBAN LEZÁRVA" : "ÁLLÍTHATÓ";
+        : HardcoreRouteText;
+    public string LockText => IsLocked ? "LEZÁRVA" : "ÁLLÍTHATÓ";
+    public string HardcoreLockText => IsMoving ? "ÁLLÍTÁS ALATT" : IsLocked ? "VÁGÁNYÚTBAN LEZÁRVA" : "ÁLLÍTHATÓ";
     public Brush StraightBrush => Track == 0 ? Brushes.MediumSpringGreen : Brushes.SlateGray;
     public Brush BranchBrush => Track == 1 ? Brushes.MediumSpringGreen : Brushes.SlateGray;
 
@@ -81,12 +93,15 @@ public sealed class Turnout : BindableBase
         IsMoving = false;
     }
 
-    public Turnout(string code, string description, double canvasLeft, double canvasTop)
+    public Turnout(string code, string description, double canvasLeft, double canvasTop,
+        bool hardcoreDisplay = false)
     {
         Code = code;
         Description = description;
         CanvasLeft = canvasLeft;
         CanvasTop = canvasTop;
+        IsHardcoreDisplay = hardcoreDisplay;
     }
 }
+
 

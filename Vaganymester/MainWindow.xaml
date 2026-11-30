@@ -246,19 +246,56 @@
                                 </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding}" Click="Turnout_Click" Width="130" Height="62"
+                                        <Button x:Name="TurnoutMapButton" Tag="{Binding}" Click="Turnout_Click" Width="130" Height="56"
                                                 Padding="5,2" Background="#253B4B" BorderBrush="#5E8397">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Code}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="{Binding StateText}" FontSize="9" TextWrapping="Wrap" TextAlignment="Center"/>
-                                                <TextBlock Text="{Binding LockText}" FontSize="8" Foreground="#FFD45E" TextAlignment="Center"/>
-                                            </StackPanel>
+                                            <Grid>
+                                                <StackPanel x:Name="ArcadeTurnoutContent">
+                                                    <TextBlock Text="{Binding Code}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding RouteText}" FontSize="10" TextWrapping="Wrap" TextAlignment="Center"/>
+                                                </StackPanel>
+                                                <StackPanel x:Name="HardcoreTurnoutContent" Visibility="Collapsed">
+                                                    <TextBlock Text="{Binding Code}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding StateText}" FontSize="9" TextWrapping="Wrap" TextAlignment="Center"/>
+                                                    <TextBlock Text="{Binding HardcoreLockText}" FontSize="8" Foreground="#FFD45E" TextAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsHardcoreDisplay}" Value="True">
+                                                <Setter TargetName="TurnoutMapButton" Property="Height" Value="62"/>
+                                                <Setter TargetName="ArcadeTurnoutContent" Property="Visibility" Value="Collapsed"/>
+                                                <Setter TargetName="HardcoreTurnoutContent" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                            <ItemsControl x:Name="ArcadeTrainsLayer" ItemsSource="{Binding Trains}" Width="1200" Height="370">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left" Value="{Binding CanvasLeft}"/>
+                                        <Setter Property="Canvas.Top" Value="{Binding CanvasTop}"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Tag="{Binding}" Click="Train_Click" Width="{Binding Length}" Height="36"
+                                                Padding="3" Background="Transparent" BorderThickness="0" ToolTip="{Binding Number}">
+                                            <Grid>
+                                                <Rectangle RadiusX="5" RadiusY="5" Fill="{Binding BodyBrush}" Stroke="#14212D" StrokeThickness="2"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Number}" Foreground="#172631" FontWeight="Bold" FontSize="11" Margin="4,0"/>
+                                                    <TextBlock Text="{Binding SpeedLabel}" Foreground="#172631" FontSize="10" Margin="3,0"/>
+                                                </StackPanel>
+                                            </Grid>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <ItemsControl ItemsSource="{Binding Trains}" Width="1200" Height="370">
+                            <ItemsControl x:Name="HardcoreTrainsLayer" ItemsSource="{Binding Trains}" Width="1200" Height="370">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>
                                     <Style TargetType="ContentPresenter">
@@ -338,7 +375,7 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <Button Content="ÁLLÍTÁS" Click="ToggleTurnout_Click" Margin="2,8"/>
+                                <Button x:Name="TurnoutActionButton" Content="⇄  Váltó átállítása" Click="ToggleTurnout_Click" Margin="2,8"/>
                                 <TextBlock Text="{Binding SelectedTurnout.LockText}" Foreground="#F1C982" FontWeight="Bold" Margin="4,0,0,0"/>
                                 <TextBlock x:Name="LockDescription" Text="Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át."
                                            TextWrapping="Wrap" Foreground="#98B3C1" FontSize="12" Margin="0,9,0,0"/>
@@ -477,4 +514,5 @@
         </Grid>
     </Grid>
 </Window>
+
 
