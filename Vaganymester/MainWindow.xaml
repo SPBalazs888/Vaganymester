@@ -99,7 +99,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                                <TextBlock Text="ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" FontWeight="Bold" FontSize="15"/>
+                                <TextBlock x:Name="MapTitle" Text="ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" FontWeight="Bold" FontSize="15"/>
                         <TextBlock x:Name="MapHint" Grid.Column="2" Text="Kattints egy jelzőre a vágányút kezdőpontjának kiválasztásához" Foreground="#85A3B6" FontSize="12" HorizontalAlignment="Right"/>
                         <StackPanel x:Name="RouteCommandPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="{Binding SelectedRouteSummary}" Foreground="#F3D568" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -118,6 +118,10 @@
                                 <TextBlock Canvas.Left="35" Canvas.Top="10" Text="NYUGATI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
                                 <TextBlock Canvas.Left="1025" Canvas.Top="10" Text="KELETI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
                                 <TextBlock Canvas.Left="488" Canvas.Top="14" Text="KŐRÖSPATAK ÁLLOMÁS" FontSize="18" FontWeight="Bold" Foreground="#C9E1EF"/>
+                                <TextBlock x:Name="ArcadeWestSectionLabel" Canvas.Left="38" Canvas.Top="92" Text="{Binding WestSectionLabel}" Foreground="{Binding WestSectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
+                                <TextBlock x:Name="ArcadeEastSectionLabel" Canvas.Left="1013" Canvas.Top="92" Text="{Binding EastSectionLabel}" Foreground="{Binding EastSectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
+                                <TextBlock x:Name="ArcadeTrack1SectionLabel" Canvas.Left="509" Canvas.Top="111" Text="{Binding Track1SectionLabel}" Foreground="{Binding Track1SectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
+                                <TextBlock x:Name="ArcadeTrack2SectionLabel" Canvas.Left="510" Canvas.Top="355" Text="{Binding Track2SectionLabel}" Foreground="{Binding Track2SectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
                                 <TextBlock Canvas.Left="36" Canvas.Top="236" Text="A VONAL" Foreground="#7894A5"/>
                                 <TextBlock Canvas.Left="1027" Canvas.Top="236" Text="B VONAL" Foreground="#7894A5"/>
 
@@ -126,8 +130,10 @@
                                 <Rectangle Canvas.Left="451" Canvas.Top="344" Width="251" Height="11" Fill="#415667" RadiusX="4" RadiusY="4"/>
                                 <TextBlock Canvas.Left="523" Canvas.Top="239" Text="1. PERON" Foreground="#AEC7D8" FontSize="11"/>
                                 <TextBlock Canvas.Left="523" Canvas.Top="327" Text="2. PERON" Foreground="#AEC7D8" FontSize="11"/>
-                                <TextBlock Canvas.Left="487" Canvas.Top="143" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#B0C7D4" FontSize="13"/>
-                                <TextBlock Canvas.Left="505" Canvas.Top="267" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#B0C7D4" FontSize="13"/>
+                                <TextBlock x:Name="ArcadeTrack1Heading" Canvas.Left="487" Canvas.Top="163" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#B0C7D4" FontSize="13"/>
+                                <TextBlock x:Name="HardcoreTrack1Heading" Canvas.Left="487" Canvas.Top="143" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#B0C7D4" FontSize="13" Visibility="Collapsed"/>
+                                <TextBlock x:Name="ArcadeTrack2Heading" Canvas.Left="505" Canvas.Top="287" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#B0C7D4" FontSize="13"/>
+                                <TextBlock x:Name="HardcoreTrack2Heading" Canvas.Left="505" Canvas.Top="267" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#B0C7D4" FontSize="13" Visibility="Collapsed"/>
 
                                 <!-- Vasúti pálya: két sín és kitérő -->
                                 <Path Data="M 28,195 L 1170,195" Stroke="#344653" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
@@ -139,8 +145,8 @@
                                 <Path Data="M 325,195 L 415,318" Stroke="{Binding WestTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 <Path Data="M 740,195 L 830,195" Stroke="{Binding EastTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 <Path Data="M 740,318 L 830,195" Stroke="{Binding EastTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Path Data="M 28,195 L 1170,195" Stroke="{Binding Track1RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
-                                <Path Data="M 28,195 L 325,195 L 415,318 L 740,318 L 830,195 L 1170,195" Stroke="{Binding Track2RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
+                                <Path x:Name="Track1RouteOverlay" Data="M 28,195 L 1170,195" Stroke="{Binding Track1RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
+                                <Path x:Name="Track2RouteOverlay" Data="M 28,195 L 325,195 L 415,318 L 740,318 L 830,195 L 1170,195" Stroke="{Binding Track2RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
                                 <Ellipse Canvas.Left="318" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <Ellipse Canvas.Left="823" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <TextBlock Canvas.Left="30" Canvas.Top="295" Text="JELMAGYARÁZAT" Foreground="#8AA6B7" FontSize="11"/>
@@ -152,7 +158,7 @@
                                 <TextBlock Canvas.Left="270" Canvas.Top="314" Text="aktív váltóút" Foreground="#A6C3D4"/>
                             </Canvas>
 
-                            <ItemsControl ItemsSource="{Binding TrackSections}" Width="1200" Height="370" IsHitTestVisible="False">
+                            <ItemsControl x:Name="TrackSectionsLayer" ItemsSource="{Binding TrackSections}" Width="1200" Height="370" IsHitTestVisible="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
@@ -206,7 +212,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <ItemsControl ItemsSource="{Binding LineExits}" Width="1200" Height="370">
+                            <ItemsControl x:Name="LineExitsLayer" ItemsSource="{Binding LineExits}" Width="1200" Height="370">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
@@ -315,11 +321,12 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                                 <WrapPanel Margin="0,9,0,5">
+                                    <Button x:Name="ArcadeSignalGreenButton" Content="JELZŐ SZABAD" Click="SignalGreen_Click" Style="{StaticResource AccentButton}" Width="130" Visibility="Collapsed"/>
                                     <Button Content="JELZŐ MEGÁLLJ!" Click="SignalRed_Click" Style="{StaticResource DangerButton}" Width="145"/>
-                                    <Button Content="VÁGÁNYÚT OLDÁSA" Click="ReleaseRoute_Click"/>
+                                    <Button x:Name="ReleaseRouteButton" Content="VÁGÁNYÚT OLDÁSA" Click="ReleaseRoute_Click"/>
                                 </WrapPanel>
                                 <Separator Margin="0,7" Background="#37505F"/>
-                                <TextBlock Text="{Binding RouteSummary}" FontSize="11" FontWeight="Bold" Foreground="#FFD45E" TextWrapping="Wrap" Margin="2,0,2,8"/>
+                                <TextBlock x:Name="RouteSummaryText" Text="{Binding RouteSummary}" FontSize="11" FontWeight="Bold" Foreground="#FFD45E" TextWrapping="Wrap" Margin="2,0,2,8"/>
                                 <TextBlock Text="Kijelölt váltó" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <ListBox ItemsSource="{Binding Turnouts}" SelectedItem="{Binding SelectedTurnout, Mode=TwoWay}" Height="86">
                                     <ListBox.ItemTemplate>

@@ -7,13 +7,16 @@ public enum TrainType { Szemely, InterCity, Teher }
 
 public sealed class Train : BindableBase
 {
-    public const double Length = 160;
+    public const double ArcadeLength = 76;
+    public const double HardcoreLength = 160;
 
     public string Number { get; }
     public string Destination { get; }
     public TrainType Type { get; }
     public Driver Driver { get; }
     public int Direction { get; }
+    public bool IsHardcore { get; }
+    public double Length { get; }
     public double MaxSpeed { get; }
     public string KindText => Type switch
     {
@@ -24,9 +27,9 @@ public sealed class Train : BindableBase
     public string DirectionText => Direction > 0 ? "Nyugat → Kelet" : "Kelet → Nyugat";
     public Brush BodyBrush => Type switch
     {
-        TrainType.InterCity => Brushes.Gainsboro,
-        TrainType.Teher => Brushes.DarkGray,
-        _ => Brushes.LightGray
+        TrainType.InterCity => IsHardcore ? Brushes.Gainsboro : Brushes.Goldenrod,
+        TrainType.Teher => IsHardcore ? Brushes.DarkGray : Brushes.SteelBlue,
+        _ => IsHardcore ? Brushes.LightGray : Brushes.MediumTurquoise
     };
     public string DriverName => Driver.Name;
 
@@ -84,7 +87,7 @@ public sealed class Train : BindableBase
     public bool Crashed { get => _crashed; set => Set(ref _crashed, value); }
 
     public string? PendingSection { get; set; }
-    public string SpeedLabel => $"{Math.Round(Speed):0} km/h";
+    public string SpeedLabel => $"{Math.Round(IsHardcore ? Speed : Speed * 1.1):0} km/h";
     public string TrackLabel => Track < 0 ? "Nyílt vonal" : $"{Track + 1}. vágány";
 
     private double _canvasLeft;
@@ -95,19 +98,22 @@ public sealed class Train : BindableBase
 
     public double CenterY { get; private set; }
 
-    public Train(string number, string destination, TrainType type, Driver driver, int direction, double x)
+    public Train(string number, string destination, TrainType type, Driver driver, int direction,
+        double x, bool hardcore = true)
     {
         Number = number;
         Destination = destination;
         Type = type;
         Driver = driver;
         Direction = direction;
+        IsHardcore = hardcore;
+        Length = hardcore ? HardcoreLength : ArcadeLength;
         X = x;
         MaxSpeed = type switch
         {
-            TrainType.InterCity => 120,
-            TrainType.Teher => 80,
-            _ => 100
+            TrainType.InterCity => hardcore ? 120 : 100,
+            TrainType.Teher => hardcore ? 80 : 65,
+            _ => hardcore ? 100 : 82
         };
         PassengerManifestFactory.Populate(this);
         UpdateLayout();

@@ -18,6 +18,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<Train, TrainDetailsWindow> _detailsWindows = new();
     private DateTime _previousTick = DateTime.UtcNow;
     private bool _isFullScreen;
+    private bool _wasHardcoreMode;
+    private double _arcadeTimeFactor = 1;
     private readonly List<Action> _themeRestorers = new();
     private bool _hardcoreThemeApplied;
     private Rect _previousWindowBounds;
@@ -74,6 +76,16 @@ public partial class MainWindow : Window
     private void ApplyModePresentation(bool hardcore)
     {
         RestoreHardcoreTheme();
+        if (hardcore)
+        {
+            if (!_wasHardcoreMode) _arcadeTimeFactor = Engine.TimeFactor;
+            Engine.TimeFactor = 1;
+        }
+        else if (_wasHardcoreMode)
+        {
+            Engine.TimeFactor = _arcadeTimeFactor;
+        }
+        _wasHardcoreMode = hardcore;
         HardcoreHeader.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         HardcoreClock.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         HeaderBrand.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
@@ -89,8 +101,6 @@ public partial class MainWindow : Window
         ClockReadout.Margin = hardcore ? new Thickness(0, 0, 12, 0) : new Thickness(0, 0, 18, 0);
         ResetButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ResetButton.Content = hardcore ? "Szolgálat lezárása" : "↻  Újraindítás";
-        if (hardcore) Engine.TimeFactor = 1;
-
         ArrivedStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         CollisionStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ModeStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
@@ -102,6 +112,22 @@ public partial class MainWindow : Window
         ForcePassButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HelpTab.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         TrainCommandHint.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeSignalGreenButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ReleaseRouteButton.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        RouteSummaryText.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        TrackSectionsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        LineExitsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        Track1RouteOverlay.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        Track2RouteOverlay.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeWestSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeEastSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeTrack1SectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeTrack2SectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeTrack1Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrack1Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTrack2Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrack2Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        MapTitle.Text = hardcore ? "ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" : "ÉLŐ VÁGÁNYRAJZ";
         LockDescription.Text = hardcore
             ? "Kézi üzem: a szolgálattevő felel a vágányút szabadságának ellenőrzéséért és a jelző kezeléséért."
             : "Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át.";
@@ -137,6 +163,7 @@ public partial class MainWindow : Window
         if (hardcore)
         {
             WindowState = WindowState.Maximized;
+            Title = "VÁGÁNYMESTER | Kőröspatak állomás – biztosítóberendezés";
         }
         else
         {
@@ -145,6 +172,7 @@ public partial class MainWindow : Window
             Width = 1580;
             Height = 950;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Title = "VÁGÁNYMESTER | Forgalmi szolgálattevő szimulátor";
         }
 
         if (!hardcore) return;
@@ -390,8 +418,12 @@ public partial class MainWindow : Window
 
     private void Signal_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Signal signal }) Engine.SelectSignalOnMap(signal);
+        if (sender is not Button { Tag: Signal signal }) return;
+        if (Engine.SafetyEnabled) Engine.SelectedSignal = signal;
+        else Engine.SelectSignalOnMap(signal);
     }
+
+    private void SignalGreen_Click(object sender, RoutedEventArgs e) => Engine.SetSignal(Engine.SelectedSignal, true);
 
     private void LineExit_Click(object sender, RoutedEventArgs e)
     {
@@ -461,17 +493,20 @@ public partial class MainWindow : Window
 
     private void UpdateRouteCommandArea()
     {
-        bool hasPair = Engine.HasSelectedRoute;
+        bool hardcore = !Engine.SafetyEnabled;
+        bool hasPair = hardcore && Engine.HasSelectedRoute;
         RouteCommandPanel.Visibility = hasPair ? Visibility.Visible : Visibility.Collapsed;
         MapHint.Visibility = hasPair ? Visibility.Collapsed : Visibility.Visible;
-        MapHint.Text = Engine.RouteInteractionHint;
+        MapHint.Text = hardcore ? Engine.RouteInteractionHint : "Kattints egy vonatra az utastér megnyitásához!";
         PrepareRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Collapsed : Visibility.Visible;
         SendRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SignalRed_Click(object sender, RoutedEventArgs e)
     {
-        if (Engine.SelectedSignal is Signal signal) ConfirmStopSignal(signal);
+        if (Engine.SelectedSignal is not Signal signal) return;
+        if (Engine.SafetyEnabled) Engine.SetSignal(signal, false);
+        else ConfirmStopSignal(signal);
     }
     private void ReleaseRoute_Click(object sender, RoutedEventArgs e) => Engine.ReleaseRoute(Engine.SelectedSignal);
 
