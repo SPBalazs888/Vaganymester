@@ -8,9 +8,20 @@ public sealed class Driver : BindableBase
     public string RadioCode { get; }
 
     private string _assignedTrain = "Szabad";
-    public string AssignedTrain { get => _assignedTrain; set => Set(ref _assignedTrain, value); }
+    public string AssignedTrain
+    {
+        get => _assignedTrain;
+        set
+        {
+            if (Set(ref _assignedTrain, value)) Raise(nameof(AssignedTrainLabel));
+        }
+    }
 
-    private string _radioStatus = "Szolgálatra kész";
+    public string AssignedTrainLabel => AssignedTrain == "Szabad"
+        ? UiLanguage.Text("Szabad", "Available")
+        : AssignedTrain;
+
+    private string _radioStatus = UiLanguage.Text("Szolgálatra kész", "Ready for duty");
     public string RadioStatus { get => _radioStatus; set => Set(ref _radioStatus, value); }
 
     public Driver(string name, string experience, double brakeFactor, string radioCode)

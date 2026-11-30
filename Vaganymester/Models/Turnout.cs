@@ -33,8 +33,8 @@ public sealed class Turnout : BindableBase
         }
     }
 
-    public string RouteText => Track == 0 ? "1. vágány (egyenes)" : "2. vágány (kitérő)";
-    public string LockText => IsLocked ? "LEZÁRVA" : "ÁLLÍTHATÓ";
+    public string RouteText => Track == 0 ? UiLanguage.Text("1. vágány (egyenes)", "Track 1 (straight)") : UiLanguage.Text("2. vágány (kitérő)", "Track 2 (diverging)");
+    public string LockText => IsLocked ? UiLanguage.Text("LEZÁRVA", "LOCKED") : UiLanguage.Text("ÁLLÍTHATÓ", "UNLOCKED");
     public Brush StraightBrush => Track == 0 ? Brushes.MediumSpringGreen : Brushes.SlateGray;
     public Brush BranchBrush => Track == 1 ? Brushes.MediumSpringGreen : Brushes.SlateGray;
 

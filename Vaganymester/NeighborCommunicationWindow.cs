@@ -13,7 +13,7 @@ public sealed class NeighborCommunicationWindow : Window
     public NeighborCommunicationWindow(ObservableCollection<string> messages, Action<string> sendMessage)
     {
         _sendMessage = sendMessage;
-        Title = "Állomásközi kommunikáció";
+        Title = UiLanguage.Text("Állomásközi kommunikáció", "Communication between stations");
         Width = 560;
         Height = 420;
         MinWidth = 400;
@@ -30,7 +30,7 @@ public sealed class NeighborCommunicationWindow : Window
 
         var sendButton = new Button
         {
-            Content = "Küldés",
+            Content = UiLanguage.Text("Küldés", "Send"),
             MinWidth = 90,
             Margin = new Thickness(8, 0, 0, 0),
             Padding = new Thickness(10, 5, 10, 5)
@@ -43,7 +43,7 @@ public sealed class NeighborCommunicationWindow : Window
         {
             MinHeight = 30,
             VerticalContentAlignment = VerticalAlignment.Center,
-            ToolTip = "Írd be a szomszédos állomásnak küldendő üzenetet"
+            ToolTip = UiLanguage.Text("Írd be a szomszédos állomásnak küldendő üzenetet", "Enter a message for the neighboring station")
         };
         _messageInput.KeyDown += (_, e) =>
         {

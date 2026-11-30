@@ -9,10 +9,10 @@ public sealed class ScheduleItem : BindableBase
     public string Destination { get; }
     public Driver Driver { get; }
     public string DueTime => TimeSpan.FromHours(8).Add(TimeSpan.FromSeconds(DueSecond)).ToString(@"hh\:mm\:ss");
-    public string Origin => Direction > 0 ? "Nyugat" : "Kelet";
+    public string Origin => Direction > 0 ? UiLanguage.Text("Nyugat", "West") : UiLanguage.Text("Kelet", "East");
     public bool Spawned { get; set; }
 
-    private string _status = "Várható";
+    private string _status = UiLanguage.Text("Várható", "Expected");
     public string Status { get => _status; set => Set(ref _status, value); }
 
     public ScheduleItem(string number, int dueSecond, int direction, TrainType type,
