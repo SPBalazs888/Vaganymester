@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Vaganymester.Models;
 using Vaganymester.Simulation;
@@ -16,6 +17,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<Train, TrainDetailsWindow> _detailsWindows = new();
     private DateTime _previousTick = DateTime.UtcNow;
     private bool _isFullScreen;
+    private readonly List<Action> _themeRestorers = new();
+    private bool _hardcoreThemeApplied;
     private Rect _previousWindowBounds;
     private NeighborCommunicationWindow? _neighborWindow;
 
@@ -61,7 +64,128 @@ public partial class MainWindow : Window
         };
         if (selector.ShowDialog() != true) return false;
         Engine.SafetyEnabled = !selector.IsHardcore;
+        ApplyModePresentation(selector.IsHardcore);
         return true;
+    }
+
+    private void ApplyModePresentation(bool hardcore)
+    {
+        RestoreHardcoreTheme();
+        StepButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        SpeedLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        SpeedSlider.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TimeFactorReadout.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ResetButton.Content = hardcore ? "Szolgálat lezárása" : "↻  Újraindítás";
+        if (hardcore) Engine.TimeFactor = 1;
+
+        ArrivedStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        CollisionStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ModeStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(ActiveStatusCard, hardcore ? 4 : 1);
+
+        ExtraordinaryRequestBar.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TrainDetailsButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ForcePassButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HelpTab.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TrainCommandHint.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        LockDescription.Text = hardcore
+            ? "Kézi üzem: a szolgálattevő felel a vágányút szabadságának ellenőrzéséért és a jelző kezeléséért."
+            : "Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át.";
+        MapHint.Text = hardcore
+            ? "Vonat kiválasztása: szolgálati adatok megjelenítése"
+            : "Kattints egy vonatra az utastér megnyitásához!";
+
+        if (hardcore)
+            foreach (var window in _detailsWindows.Values.ToList()) window.Close();
+
+        if (!hardcore) return;
+
+        Title = "VÁGÁNYMESTER | Kőröspatak állomás – biztosítóberendezés";
+        ThemeWindow();
+        foreach (var element in Descendants(MainLayout))
+        {
+            if (element is Border border && border.CornerRadius.TopLeft >= 6)
+            {
+                var radius = border.CornerRadius;
+                var background = border.Background;
+                var borderBrush = border.BorderBrush;
+                _themeRestorers.Add(() =>
+                {
+                    border.CornerRadius = radius;
+                    border.Background = background;
+                    border.BorderBrush = borderBrush;
+                });
+                border.CornerRadius = new CornerRadius(1);
+                border.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 80, 81));
+                border.Background = new SolidColorBrush(Color.FromRgb(29, 33, 34));
+            }
+            else if (element is Canvas canvas && canvas.Background is SolidColorBrush)
+            {
+                var background = canvas.Background;
+                _themeRestorers.Add(() => canvas.Background = background);
+                canvas.Background = new SolidColorBrush(Color.FromRgb(14, 17, 18));
+            }
+            else if (element is Button button && button.Background is SolidColorBrush fill && fill.Color.A > 0)
+            {
+                var background = button.Background;
+                var borderBrush = button.BorderBrush;
+                var fontFamily = button.FontFamily;
+                _themeRestorers.Add(() =>
+                {
+                    button.Background = background;
+                    button.BorderBrush = borderBrush;
+                    button.FontFamily = fontFamily;
+                });
+                button.Background = new SolidColorBrush(Color.FromRgb(48, 54, 55));
+                button.BorderBrush = new SolidColorBrush(Color.FromRgb(104, 111, 112));
+                button.FontFamily = new FontFamily("Consolas");
+            }
+            else if (element is TabControl tabs)
+            {
+                var background = tabs.Background;
+                var borderBrush = tabs.BorderBrush;
+                _themeRestorers.Add(() =>
+                {
+                    tabs.Background = background;
+                    tabs.BorderBrush = borderBrush;
+                });
+                tabs.Background = new SolidColorBrush(Color.FromRgb(25, 29, 30));
+                tabs.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 80, 81));
+            }
+        }
+        _hardcoreThemeApplied = true;
+    }
+
+    private void ThemeWindow()
+    {
+        var oldBackground = Background;
+        var oldForeground = Foreground;
+        _themeRestorers.Add(() =>
+        {
+            Background = oldBackground;
+            Foreground = oldForeground;
+            Title = "VÁGÁNYMESTER | Forgalmi szolgálattevő szimulátor";
+        });
+        Background = new SolidColorBrush(Color.FromRgb(22, 25, 26));
+        Foreground = new SolidColorBrush(Color.FromRgb(221, 225, 224));
+    }
+
+    private void RestoreHardcoreTheme()
+    {
+        if (!_hardcoreThemeApplied) return;
+        foreach (Action restore in _themeRestorers.AsEnumerable().Reverse()) restore();
+        _themeRestorers.Clear();
+        _hardcoreThemeApplied = false;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        foreach (object child in LogicalTreeHelper.GetChildren(parent))
+        {
+            if (child is not DependencyObject dependency) continue;
+            yield return dependency;
+            foreach (var descendant in Descendants(dependency)) yield return descendant;
+        }
     }
 
     private void AddNeighborCommunicationButton()
@@ -74,7 +198,7 @@ public partial class MainWindow : Window
 
         var button = new Button
         {
-            Content = "📨 Állomásközi üzenetek",
+            Content = "ÁLLOMÁSKÖZI TELEFON",
             Margin = new Thickness(0, 0, 8, 0),
             Padding = new Thickness(10, 5, 10, 5),
             ToolTip = "Üzenetek megtekintése és küldése a szomszédos állomásoknak"
@@ -173,6 +297,7 @@ public partial class MainWindow : Window
 
     private void Step_Click(object sender, RoutedEventArgs e)
     {
+        if (!Engine.SafetyEnabled) return;
         Engine.IsRunning = false;
         AdvanceSimulation(Engine.Step);
     }
@@ -199,17 +324,17 @@ public partial class MainWindow : Window
         if (sender is Button { Tag: Train train })
         {
             Engine.SelectedTrain = train;
-            ShowTrainDetails(train);
+            if (Engine.SafetyEnabled) ShowTrainDetails(train);
         }
     }
     private void TrainDetails_Click(object sender, RoutedEventArgs e)
     {
-        if (Engine.SelectedTrain is Train train) ShowTrainDetails(train);
+        if (Engine.SafetyEnabled && Engine.SelectedTrain is Train train) ShowTrainDetails(train);
     }
 
     private void TrainList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (Engine.SelectedTrain is Train train) ShowTrainDetails(train);
+        if (Engine.SafetyEnabled && Engine.SelectedTrain is Train train) ShowTrainDetails(train);
     }
 
     private void ShowTrainDetails(Train train)
@@ -232,6 +357,7 @@ public partial class MainWindow : Window
 
     private void AddTrain_Click(object sender, RoutedEventArgs e)
     {
+        if (!Engine.SafetyEnabled) return;
         int direction = DirectionPicker.SelectedIndex == 1 ? -1 : +1;
         TrainType type = TrainTypePicker.SelectedIndex switch
         {
@@ -251,20 +377,23 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.F2:
-                Engine.AddManualTrain(+1, TrainType.Szemely);
+                if (Engine.SafetyEnabled) Engine.AddManualTrain(+1, TrainType.Szemely);
                 e.Handled = true;
                 break;
             case Key.F3:
-                Engine.AddManualTrain(-1, TrainType.Szemely);
+                if (Engine.SafetyEnabled) Engine.AddManualTrain(-1, TrainType.Szemely);
                 e.Handled = true;
                 break;
             case Key.F5:
-                Engine.IsRunning = false;
-                AdvanceSimulation(Engine.Step);
+                if (Engine.SafetyEnabled)
+                {
+                    Engine.IsRunning = false;
+                    AdvanceSimulation(Engine.Step);
+                }
                 e.Handled = true;
                 break;
             case Key.F9:
-                ResetSimulation();
+                Reset_Click(this, new RoutedEventArgs());
                 e.Handled = true;
                 break;
             case Key.F11:

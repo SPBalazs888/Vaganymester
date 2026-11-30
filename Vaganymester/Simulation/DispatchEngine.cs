@@ -38,7 +38,9 @@ public sealed class DispatchEngine : BindableBase
         get => _isRunning;
         set { if (Set(ref _isRunning, value)) Raise(nameof(RunButtonText)); }
     }
-    public string RunButtonText => IsRunning ? "⏸  Szünet" : "▶  Indítás";
+    public string RunButtonText => SafetyEnabled
+        ? IsRunning ? "⏸  Szünet" : "▶  Indítás"
+        : IsRunning ? "SZOLGÁLAT SZÜNETELTETÉSE" : "SZOLGÁLAT FOLYTATÁSA";
 
     private bool _safetyEnabled = true;
     public bool SafetyEnabled
@@ -48,9 +50,11 @@ public sealed class DispatchEngine : BindableBase
         {
             if (Set(ref _safetyEnabled, value))
             {
-                Log(value ? "Biztonságos üzem: vágányút-ellenőrzés BE." :
-                    "FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", value ? "success" : "danger");
+                Log(value
+                    ? "Biztosítóberendezés: felügyelt üzem."
+                    : "Biztosítóberendezés: kézi üzem, automatikus vágányút-ellenőrzés nélkül.");
                 Raise(nameof(GameModeText));
+                Raise(nameof(RunButtonText));
             }
         }
     }
@@ -107,7 +111,7 @@ public sealed class DispatchEngine : BindableBase
         Raise(nameof(Track2SectionLabel)); Raise(nameof(Track2SectionBrush));
     }
 
-    private string _systemMessage = "A biztosítóberendezés üzemkész. Válassz jelzőt a pályarajzon!";
+    private string _systemMessage = "Szolgálat átvéve. A jelzők megállj állásban; a menetrend rögzítve.";
     public string SystemMessage { get => _systemMessage; private set => Set(ref _systemMessage, value); }
 
     private int _manualCounter = 9000;
@@ -125,8 +129,8 @@ public sealed class DispatchEngine : BindableBase
                 + _manualQueue.Count(p => p.Direction > 0);
             int east = WaitingCount - west;
             return WaitingCount == 0
-                ? "Nincs várakozó érkezés."
-                : $"Várakozik: {west} nyugatról, {east} keletről. A vonatok a nyílt vonalon, a rajzon kívül várnak.";
+                ? "Nincs menetrend szerinti vonat várakozásban."
+                : $"Menetrend szerint várakozik: {west} járat nyugatról, {east} járat keletről.";
         }
     }
     private void RefreshWaitingIndicators()
@@ -154,7 +158,7 @@ public sealed class DispatchEngine : BindableBase
         ArrivedCount = 0;
         CollisionCount = 0;
         IsRunning = true;
-        SystemMessage = "Állomás üzemkész. Állíts váltót, majd jelzőt, és engedd a vonatokat!";
+        SystemMessage = "Szolgálat átvéve. A jelzők megállj állásban; a menetrend rögzítve.";
 
         Drivers.Add(new Driver("Kovács András", "22 év gyakorlat", 1.15, "MV-101"));
         Drivers.Add(new Driver("Szabó Anna", "13 év gyakorlat", 1.10, "MV-204"));
@@ -165,7 +169,7 @@ public sealed class DispatchEngine : BindableBase
         Drivers.Add(new Driver("Varga Balázs", "16 év gyakorlat", 1.08, "MV-502"));
         Drivers.Add(new Driver("Kiss Réka", "7 év gyakorlat", 0.97, "MV-148"));
 
-        // X értékek: nyugati bejárat 260, keleti bejárat 960,
+        // X értékek: megközelítési pontok -150 / 1340, bejárati jelzők 260 / 960,
         // 1./2. vágány keleti kijárat 745, nyugati kijárat 430.
         Signals.Add(new Signal("N-BE", "Nyugati bejárati jelző", 260, +1, -1, 248, 137));
         Signals.Add(new Signal("K-BE", "Keleti bejárati jelző", 960, -1, -1, 948, 137));
@@ -179,16 +183,16 @@ public sealed class DispatchEngine : BindableBase
         SelectedSignal = Signals[0];
         SelectedTurnout = WestTurnout;
 
-        AddPlan("S 2412", 2, +1, TrainType.Szemely, "Tiszaváros", 0);
-        AddPlan("IC 502", 11, -1, TrainType.InterCity, "Hegyeshalom", 1);
-        AddPlan("G 921", 27, +1, TrainType.Teher, "Rendezőpályaudvar", 2);
-        AddPlan("S 2420", 38, -1, TrainType.Szemely, "Berekfalva", 3);
-        AddPlan("IC 506", 52, +1, TrainType.InterCity, "Tiszaváros", 4);
-        AddPlan("S 2431", 68, -1, TrainType.Szemely, "Hegyeshalom", 5);
-        AddPlan("G 935", 81, -1, TrainType.Teher, "Berekfalva", 6);
-        AddPlan("IC 511", 98, +1, TrainType.InterCity, "Tiszaváros", 7);
-        AddPlan("S 2440", 116, +1, TrainType.Szemely, "Tiszaváros", 0);
-        AddPlan("S 2445", 136, -1, TrainType.Szemely, "Hegyeshalom", 1);
+        AddPlan("S 2412", 2 * 60, +1, TrainType.Szemely, "Tiszaváros", 0);
+        AddPlan("IC 502", 11 * 60, -1, TrainType.InterCity, "Hegyeshalom", 1);
+        AddPlan("G 921", 27 * 60, +1, TrainType.Teher, "Rendezőpályaudvar", 2);
+        AddPlan("S 2420", 38 * 60, -1, TrainType.Szemely, "Berekfalva", 3);
+        AddPlan("IC 506", 52 * 60, +1, TrainType.InterCity, "Tiszaváros", 4);
+        AddPlan("S 2431", 68 * 60, -1, TrainType.Szemely, "Hegyeshalom", 5);
+        AddPlan("G 935", 81 * 60, -1, TrainType.Teher, "Berekfalva", 6);
+        AddPlan("IC 511", 98 * 60, +1, TrainType.InterCity, "Tiszaváros", 7);
+        AddPlan("S 2440", 116 * 60, +1, TrainType.Szemely, "Tiszaváros", 0);
+        AddPlan("S 2445", 136 * 60, -1, TrainType.Szemely, "Hegyeshalom", 1);
         Raise(nameof(ActiveCount));
         RefreshWaitingIndicators();
         Raise(nameof(ClockText));
@@ -282,7 +286,7 @@ public sealed class DispatchEngine : BindableBase
     private bool CanSpawn(int direction, out string reason)
     {
         string side = direction > 0 ? "nyugati" : "keleti";
-        double start = direction > 0 ? 95 : 1090;
+        double start = direction > 0 ? -150 : 1340;
         if (Trains.Any(t => !t.Crashed && Math.Abs(t.X - start) < Train.Length + 70))
         {
             reason = $"Vár: {side} bejárat";
@@ -335,7 +339,7 @@ public sealed class DispatchEngine : BindableBase
 
     private void CreateTrain(string number, string destination, TrainType type, Driver driver, int direction)
     {
-        var train = new Train(number, destination, type, driver, direction, direction > 0 ? 95 : 1090);
+        var train = new Train(number, destination, type, driver, direction, direction > 0 ? -150 : 1340);
         driver.AssignedTrain = number;
         driver.RadioStatus = "Bejelentkezett, közlekedési engedélyre vár";
         Trains.Add(train);
@@ -360,8 +364,10 @@ public sealed class DispatchEngine : BindableBase
         RefreshSectionIndicators();
         if (green)
         {
-            Log($"{signal.Code} szabadra állítva → {DestinationFor(signal)}.", SafetyEnabled ? "success" : "danger");
-            SystemMessage = $"{signal.Code}: SZABAD. A vágányút {(SafetyEnabled ? "ellenőrzött" : "NEM ELLENŐRZÖTT")}!";
+            Log($"{signal.Code}: szabad jelzés. {DestinationFor(signal)}.", SafetyEnabled ? "success" : "info");
+            SystemMessage = SafetyEnabled
+                ? $"{signal.Code}: szabad jelzés, ellenőrzött vágányút ({DestinationFor(signal)})."
+                : $"{signal.Code}: szabad jelzés kiadva. {DestinationFor(signal)}. Kézi ellenőrzés.";
         }
         else
         {
@@ -433,7 +439,7 @@ public sealed class DispatchEngine : BindableBase
             return;
         }
         point.Track = 1 - point.Track;
-        Log($"{point.Code} váltó átállítva: {point.RouteText}.", SafetyEnabled ? "success" : "danger");
+        Log($"{point.Code} váltó átállítva: {point.RouteText}.", SafetyEnabled ? "success" : "info");
         SystemMessage = $"{point.Code}: {point.RouteText}.";
         UpdateTurnoutLocks();
     }
@@ -470,14 +476,12 @@ public sealed class DispatchEngine : BindableBase
     public void EmergencySelected()
     {
         if (SelectedTrain is not { Crashed: false } t) return;
-        t.Speed = 0;
         t.ManualHold = true;
         t.Emergency = true;
-        t.Status = "VÉSZFÉK";
-        t.Driver.RadioStatus = "VÉSZFÉKEZÉS VÉGREHAJTVA";
-        Log($"{t.Number}: VÉSZFÉK!", "danger");
+        t.Status = "Vészfékezés alatt";
+        t.Driver.RadioStatus = "Vészfékezés elrendelve";
+        Log($"{t.Number}: vészfékezés elrendelve.", "danger");
     }
-
     public void PassRedSelected()
     {
         if (SelectedTrain is not { Crashed: false } t) return;
@@ -510,11 +514,14 @@ public sealed class DispatchEngine : BindableBase
         Signal? next = NextSignal(train);
         double target = train.MaxSpeed;
         bool waitingAtRed = false;
-        double braking = 80 * train.Driver.BrakeFactor;
+        // A sebesség km/h-ban, a vágányhálózat koordinátája kb. 1,27 m/pixel.
+        const double coordinateScale = 1000.0 / 3600.0 / 1.27;
+        double brakingRate = (train.Emergency ? 4.5 : 2.5) * train.Driver.BrakeFactor;
+        double brakingDistanceFactor = brakingRate / coordinateScale;
         if (next != null && !next.IsGreen && !train.IgnoreNextRed)
         {
             double remaining = train.Direction * (next.Position - train.X) - 18;
-            target = Math.Min(target, Math.Sqrt(2 * braking * Math.Max(0, remaining)));
+            target = Math.Min(target, Math.Sqrt(2 * brakingDistanceFactor * Math.Max(0, remaining)));
             waitingAtRed = remaining < 22;
         }
         if (train.ManualHold) target = 0;
@@ -525,19 +532,19 @@ public sealed class DispatchEngine : BindableBase
             foreach (var other in Trains)
             {
                 if (other == train || other.Crashed || other.Direction != train.Direction) continue;
-                double gap = train.Direction * (other.X - train.X) - Train.Length - 19;
-                if (gap < -Train.Length || gap > 230) continue;
+                double gap = train.Direction * (other.X - train.X) - Train.Length - 95;
+                if (gap < -Train.Length || gap > 600) continue;
                 if (Math.Abs(other.CenterY - train.CenterY) > 28 &&
                     train.X > 415 && train.X < 740 && other.X > 415 && other.X < 740) continue;
-                target = Math.Min(target, Math.Sqrt(2 * braking * Math.Max(0, gap)));
+                target = Math.Min(target, Math.Sqrt(2 * brakingDistanceFactor * Math.Max(0, gap)));
             }
         }
 
-        double acceleration = train.Type == TrainType.Teher ? 24 : 36;
-        double delta = target > train.Speed ? acceleration * dt : braking * dt;
+        double acceleration = train.Type == TrainType.Teher ? 0.75 : 1.8;
+        double delta = target > train.Speed ? acceleration * dt : brakingRate * dt;
         train.Speed = MoveTowards(train.Speed, target, delta);
         double oldX = train.X;
-        double newX = oldX + train.Direction * train.Speed * dt;
+        double newX = oldX + train.Direction * train.Speed * coordinateScale * dt;
 
         // Matematikai védőkorlát: vörös jelző előtt ne csússzon át a vonat.
         if (next != null && !next.IsGreen && !train.IgnoreNextRed)
@@ -617,15 +624,15 @@ public sealed class DispatchEngine : BindableBase
                     foreach (var train in Trains.Where(t => !t.Crashed))
                     {
                         train.ManualHold = true;
-                        train.Speed = 0;
+                        if (SafetyEnabled) train.Speed = 0; else train.Emergency = true;
                     }
                     var p1 = Timetable.FirstOrDefault(p => p.Number == first.Number);
                     var p2 = Timetable.FirstOrDefault(p => p.Number == second.Number);
                     if (p1 != null) p1.Status = "BALESET";
                     if (p2 != null) p2.Status = "BALESET";
-                    Log($"ÜTKÖZÉS! {first.Number} és {second.Number} ütközött. A forgalom leállt!", "danger");
-                    SystemMessage = $"BALESET: {first.Number} + {second.Number}. Indíts új szolgálatot az ÚJRAINDÍTÁS gombbal.";
-                    IsRunning = false;
+                    Log(SafetyEnabled ? $"ÜTKÖZÉS! {first.Number} és {second.Number} ütközött. A forgalom leállt!" : $"ÜTKÖZÉS! {first.Number} és {second.Number} ütközött. Jelzők megálljra; vészfékezés folyamatban.", "danger");
+                    SystemMessage = SafetyEnabled ? $"BALESET: {first.Number} + {second.Number}. Indíts új szolgálatot az ÚJRAINDÍTÁS gombbal." : $"BALESET: {first.Number} + {second.Number}. A jelzők megálljra álltak, a forgalom feltartóztatása folyamatban.";
+                    if (SafetyEnabled) IsRunning = false;
                     return;
                 }
             }
@@ -635,7 +642,7 @@ public sealed class DispatchEngine : BindableBase
     private void CompleteDepartures()
     {
         foreach (var train in Trains.Where(t => !t.Crashed &&
-                     (t.Direction > 0 ? t.X > 1270 : t.X < -130)).ToList())
+                     (t.Direction > 0 ? t.X > 1340 : t.X < -135)).ToList())
         {
             train.Driver.AssignedTrain = "Szabad";
             train.Driver.RadioStatus = "Szolgálatra kész";

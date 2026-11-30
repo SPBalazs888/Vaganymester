@@ -12,7 +12,7 @@ public sealed class GameModeDialog : Window
 
     public GameModeDialog(bool isHardcore)
     {
-        Title = "Válassz játékmódot";
+        Title = "Forgalmi üzemmód kiválasztása";
         Width = 470;
         Height = 310;
         MinWidth = 430;
@@ -24,7 +24,7 @@ public sealed class GameModeDialog : Window
 
         var arcadeOption = new RadioButton
         {
-            Content = "Arcade — biztonsági ellenőrzéssel",
+            Content = "Felügyelt üzem — vágányút-ellenőrzéssel",
             GroupName = "GameMode",
             IsChecked = !isHardcore,
             FontSize = 15,
@@ -32,7 +32,7 @@ public sealed class GameModeDialog : Window
         };
         _hardcoreOption = new RadioButton
         {
-            Content = "Hardcore — biztonsági ellenőrzés nélkül",
+            Content = "Kézi üzem — automatikus vágányút-ellenőrzés nélkül",
             GroupName = "GameMode",
             IsChecked = isHardcore,
             FontSize = 15,
@@ -48,15 +48,15 @@ public sealed class GameModeDialog : Window
         };
         void UpdateDescription(object? sender, RoutedEventArgs e) =>
             description.Text = IsHardcore
-                ? "A vágányút-ellenőrzés kikapcsol. A hibás utasítás balesetet okozhat."
-                : "A játék ellenőrzi a vágányutat, és megakadályozza a veszélyes utasításokat.";
+                ? "Menetrend szerinti szolgálat valós időben. A jelző- és váltókezelés a forgalmi szolgálattevő felelőssége; a hibás beavatkozás balesetet okozhat."
+                : "A biztosítóberendezés ellenőrzi a vágányutat, és megakadályozza az ütközést okozó beállításokat.";
         arcadeOption.Checked += UpdateDescription;
         _hardcoreOption.Checked += UpdateDescription;
         UpdateDescription(this, new RoutedEventArgs());
 
         var startButton = new Button
         {
-            Content = "Játék indítása",
+            Content = "Szolgálat megkezdése",
             MinWidth = 140,
             IsDefault = true,
             Style = (Style)Application.Current.FindResource("AccentButton")
@@ -81,7 +81,7 @@ public sealed class GameModeDialog : Window
         var content = new StackPanel { Margin = new Thickness(24) };
         content.Children.Add(new TextBlock
         {
-            Text = "VÁLASSZ JÁTÉKMÓDOT",
+            Text = "FORGALMI ÜZEMMÓD",
             FontSize = 20,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(0, 0, 0, 10)

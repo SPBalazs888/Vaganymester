@@ -5,7 +5,7 @@
         Width="1580" Height="950" MinWidth="1180" MinHeight="760"
         WindowStartupLocation="CenterScreen" KeyDown="Window_KeyDown" Loaded="Window_Loaded"
         Background="{StaticResource Bg}" Foreground="{StaticResource Ink}">
-    <Grid Margin="16">
+    <Grid x:Name="MainLayout" Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="70"/>
             <RowDefinition Height="78"/>
@@ -21,18 +21,18 @@
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock FontSize="29" FontWeight="Bold" Text="VÁGÁNYMESTER"/>
-                <TextBlock Foreground="#91ADBC" FontSize="12" Text="KŐRÖSPATAK ÁLLOMÁS   /   OKTATÁSI FORGALOMIRÁNYÍTÓ SZIMULÁTOR"/>
+                <TextBlock Foreground="#91ADBC" FontSize="12" Text="KŐRÖSPATAK ÁLLOMÁS   /   VASÚTI FORGALOMIRÁNYÍTÓ KÖZPONT"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Idő: " Foreground="#9FB8C7" VerticalAlignment="Center" Margin="0,0,4,0"/>
                 <TextBlock Text="{Binding ClockText}" FontSize="23" FontWeight="Bold" FontFamily="Consolas" VerticalAlignment="Center" Margin="0,0,18,0"/>
                 <Button Content="{Binding RunButtonText}" Click="PlayPause_Click" Style="{StaticResource AccentButton}"/>
-                <Button Content="+1 mp" ToolTip="A szimuláció egy másodperces léptetése" Click="Step_Click"/>
-                <Button Content="↻  Újraindítás" Click="Reset_Click" Style="{StaticResource DangerButton}"/>
-                <TextBlock Text="Sebesség:" Foreground="#9FB8C7" VerticalAlignment="Center" Margin="14,0,5,0"/>
-                <Slider Width="100" Minimum="1" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True"
+                <Button x:Name="StepButton" Content="+1 mp" ToolTip="A szimuláció egy másodperces léptetése" Click="Step_Click"/>
+                <Button x:Name="ResetButton" Content="↻  Újraindítás" Click="Reset_Click" Style="{StaticResource DangerButton}"/>
+                <TextBlock x:Name="SpeedLabel" Text="Sebesség:" Foreground="#9FB8C7" VerticalAlignment="Center" Margin="14,0,5,0"/>
+                <Slider x:Name="SpeedSlider" Width="100" Minimum="1" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True"
                         Value="{Binding TimeFactor, Mode=TwoWay}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding TimeFactorText}" FontWeight="Bold" Width="30" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TimeFactorReadout" Text="{Binding TimeFactorText}" FontWeight="Bold" Width="30" Margin="7,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>
 
@@ -44,25 +44,25 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Margin="0,0,8,0" Padding="14,8">
+            <Border x:Name="ActiveStatusCard" Grid.Column="0" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Margin="0,0,8,0" Padding="14,8">
                 <StackPanel>
-                    <TextBlock Text="AKTÍV VONATOK" Foreground="#B6D0DF" FontSize="11"/>
-                    <TextBlock Text="{Binding ActiveCount}" FontSize="27" FontWeight="Bold"/>
+                    <TextBlock Text="FORGALOMBAN" Foreground="#B6D0DF" FontSize="11"/>
+                    <TextBlock Text="{Binding ActiveCount}" FontSize="23" FontWeight="Bold"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="1" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Margin="0,0,8,0" Padding="14,8">
+            <Border x:Name="ArrivedStatusCard" Grid.Column="1" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Margin="0,0,8,0" Padding="14,8">
                 <StackPanel>
                     <TextBlock Text="TELJESÍTETT MENETEK" Foreground="#9AB4C3" FontSize="11"/>
                     <TextBlock Text="{Binding ArrivedCount}" FontSize="27" FontWeight="Bold" Foreground="#5AE3B6"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="2" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Margin="0,0,8,0" Padding="14,8">
+            <Border x:Name="CollisionStatusCard" Grid.Column="2" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Margin="0,0,8,0" Padding="14,8">
                 <StackPanel>
                     <TextBlock Text="BALESETEK" Foreground="#9AB4C3" FontSize="11"/>
                     <TextBlock Text="{Binding CollisionCount}" FontSize="27" FontWeight="Bold" Foreground="#FF9DA5"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="3" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Padding="14,8">
+            <Border x:Name="ModeStatusCard" Grid.Column="3" Background="#142530" BorderBrush="#2D4654" BorderThickness="1" CornerRadius="9" Padding="14,8">
                 <StackPanel>
                     <TextBlock Text="JÁTÉKMÓD" Foreground="#9AB4C3" FontSize="11"/>
                     <TextBlock Text="{Binding GameModeText}" FontSize="18" FontWeight="Bold"
@@ -93,7 +93,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="ÉLŐ VÁGÁNYRAJZ" FontWeight="Bold" FontSize="15"/>
-                        <TextBlock Grid.Column="1" Text="Kattints egy vonatra az utastér megnyitásához!" Foreground="#85A3B6" FontSize="12"/>
+                        <TextBlock x:Name="MapHint" Grid.Column="1" Text="Vonat kiválasztása: szolgálati adatok megjelenítése" Foreground="#85A3B6" FontSize="12"/>
                     </Grid>
 
                     <Viewbox Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center">
@@ -200,15 +200,9 @@
                                 </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding}" Click="Train_Click" Width="76" Height="36"
+                                        <Button Tag="{Binding}" Click="Train_Click" Width="160" Height="36"
                                                 Background="{Binding BodyBrush}" BorderBrush="#D9ECF5" BorderThickness="2" Padding="1" ToolTip="{Binding DriverName}">
-                                            <Grid>
-                                                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                                <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="Bold" TextAlignment="Center"
-                                                           Foreground="#0A1921" VerticalAlignment="Bottom"/>
-                                                <TextBlock Grid.Row="1" Text="{Binding SpeedLabel}" FontSize="9" TextAlignment="Center"
-                                                           Foreground="#102634"/>
-                                            </Grid>
+                                            <Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><UniformGrid Columns="5" Margin="4,4,4,1"><Border Background="#657174" Margin="1"/><Border Background="#657174" Margin="1"/><Border Background="#657174" Margin="1"/><Border Background="#657174" Margin="1"/><Border Background="#657174" Margin="1"/></UniformGrid><Border Grid.Row="1" Background="#202526" Padding="2,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><TextBlock Text="{Binding Number}" FontSize="9" FontWeight="Bold" Foreground="#F0F1EE"/><TextBlock Text="{Binding SpeedLabel}" Margin="4,0,0,0" FontSize="8" Foreground="#C6CDCC"/></StackPanel></Border></Grid>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -223,7 +217,7 @@
                         </StackPanel>
                     </Border>
 
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="ExtraordinaryRequestBar" Grid.Row="3" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="ÚJ RENDKÍVÜLI VONAT" FontWeight="Bold" Foreground="#A8C3D2" VerticalAlignment="Center" Margin="2,0,12,0"/>
                         <ComboBox x:Name="DirectionPicker" SelectedIndex="0" Width="140" Margin="0,0,7,0">
                             <ComboBoxItem Content="Nyugatról érkezik"/>
@@ -276,7 +270,7 @@
                                 </ListBox>
                                 <Button Content="⇄  Váltó átállítása" Click="ToggleTurnout_Click" Margin="2,8"/>
                                 <TextBlock Text="{Binding SelectedTurnout.LockText}" Foreground="#F1C982" FontWeight="Bold" Margin="4,0,0,0"/>
-                                <TextBlock Text="Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át."
+                                <TextBlock x:Name="LockDescription" Text="Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át."
                                            TextWrapping="Wrap" Foreground="#98B3C1" FontSize="12" Margin="0,9,0,0"/>
                             </StackPanel>
                         </ScrollViewer>
@@ -298,7 +292,7 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <Button Content="🚃  Vonat belső nézete / ülésrajz" Click="TrainDetails_Click"
+                                <Button x:Name="TrainDetailsButton" Content="Vonat részletei" Click="TrainDetails_Click"
                                         HorizontalAlignment="Stretch" Margin="2,7" Style="{StaticResource AccentButton}"/>
                                 <Grid Margin="2,12,2,8">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -313,12 +307,12 @@
                                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedTrain.TrackLabel, TargetNullValue=–}"/>
                                 </Grid>
                                 <WrapPanel>
-                                    <Button Content="▶  Indulhat" Click="ResumeTrain_Click" Width="142" Style="{StaticResource AccentButton}"/>
-                                    <Button Content="⏸  Álljon meg" Click="StopTrain_Click" Width="142"/>
-                                    <Button Content="✖  Vészfék" Click="EmergencyTrain_Click" Width="142" Style="{StaticResource DangerButton}"/>
-                                    <Button Content="⚠  Vörös meghaladása" Click="ForcePass_Click" Width="142" Style="{StaticResource DangerButton}" ToolTip="Oktatási kockázati helyzetet idéz elő"/>
+                                    <Button Content="Rádión: indulhat" Click="ResumeTrain_Click" Width="142" Style="{StaticResource AccentButton}"/>
+                                    <Button Content="Rádión: álljon meg" Click="StopTrain_Click" Width="142"/>
+                                    <Button Content="Vészfék elrendelése" Click="EmergencyTrain_Click" Width="142" Style="{StaticResource DangerButton}"/>
+                                    <Button x:Name="ForcePassButton" Content="Vörös meghaladása" Click="ForcePass_Click" Width="142" Style="{StaticResource DangerButton}" ToolTip="Oktatási kockázati helyzetet idéz elő"/>
                                 </WrapPanel>
-                                <TextBlock Text="A mozdonyvezető betartja a vörös jelzőt, kivéve ha veszélyes különutasítást adsz."
+                                <TextBlock x:Name="TrainCommandHint" Text="A mozdonyvezető betartja a vörös jelzőt, kivéve ha veszélyes különutasítást adsz."
                                            Foreground="#9CB8C8" TextWrapping="Wrap" Margin="0,13,0,0" FontSize="12"/>
                             </StackPanel>
                         </ScrollViewer>
@@ -350,7 +344,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="SÚGÓ">
+                    <TabItem x:Name="HelpTab" Header="SÚGÓ">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="13" >
                                 <TextBlock Text="Forgalmi szolgálattevő feladata" FontWeight="Bold" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,10"/>
@@ -383,18 +377,19 @@
                     <TextBlock DockPanel.Dock="Top" Text="MENETREND / FORGALMI JEGYZÉK" FontSize="14" FontWeight="Bold" Margin="4,0,0,8"/>
                     <DataGrid ItemsSource="{Binding Timetable}" AlternationCount="2" ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Idő" Binding="{Binding DueTime}" Width="81"/>
-                            <DataGridTextColumn Header="Vonat" Binding="{Binding Number}" Width="83"/>
-                            <DataGridTextColumn Header="Belépés" Binding="{Binding Origin}" Width="75"/>
-                            <DataGridTextColumn Header="Cél" Binding="{Binding Destination}" Width="*"/>
-                            <DataGridTextColumn Header="Állapot" Binding="{Binding Status}" Width="156"/>
+                            <DataGridTextColumn Header="MENETREND" Binding="{Binding DueTime}" Width="86"/>
+                            <DataGridTextColumn Header="JÁRATSZÁM" Binding="{Binding Number}" Width="88"/>
+                            <DataGridTextColumn Header="TÍPUS" Binding="{Binding KindText}" Width="92"/>
+                            <DataGridTextColumn Header="IRÁNY" Binding="{Binding Origin}" Width="78"/>
+                            <DataGridTextColumn Header="CÉLÁLLOMÁS" Binding="{Binding Destination}" Width="*"/>
+                            <DataGridTextColumn Header="ÁLLAPOT" Binding="{Binding Status}" Width="156"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </Border>
             <Border Grid.Column="1" Background="#14212D" BorderBrush="#2F4858" BorderThickness="1" CornerRadius="9" Padding="10">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="FORGALMI ÉS BIZTONSÁGI NAPLÓ" FontSize="14" FontWeight="Bold" Margin="4,0,0,8"/>
+                    <TextBlock DockPanel.Dock="Top" Text="FORGALMI NAPLÓ / ESEMÉNYJEGYZÉK" FontSize="14" FontWeight="Bold" Margin="4,0,0,8"/>
                     <ListBox ItemsSource="{Binding Journal}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate>

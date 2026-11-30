@@ -7,7 +7,7 @@ public enum TrainType { Szemely, InterCity, Teher }
 
 public sealed class Train : BindableBase
 {
-    public const double Length = 76;
+    public const double Length = 160;
 
     public string Number { get; }
     public string Destination { get; }
@@ -24,9 +24,9 @@ public sealed class Train : BindableBase
     public string DirectionText => Direction > 0 ? "Nyugat → Kelet" : "Kelet → Nyugat";
     public Brush BodyBrush => Type switch
     {
-        TrainType.InterCity => Brushes.Goldenrod,
-        TrainType.Teher => Brushes.SteelBlue,
-        _ => Brushes.MediumTurquoise
+        TrainType.InterCity => Brushes.Gainsboro,
+        TrainType.Teher => Brushes.DarkGray,
+        _ => Brushes.LightGray
     };
     public string DriverName => Driver.Name;
 
@@ -84,7 +84,7 @@ public sealed class Train : BindableBase
     public bool Crashed { get => _crashed; set => Set(ref _crashed, value); }
 
     public string? PendingSection { get; set; }
-    public string SpeedLabel => $"{Math.Round(Speed * 1.1):0} km/h";
+    public string SpeedLabel => $"{Math.Round(Speed):0} km/h";
     public string TrackLabel => Track < 0 ? "Nyílt vonal" : $"{Track + 1}. vágány";
 
     private double _canvasLeft;
@@ -105,9 +105,9 @@ public sealed class Train : BindableBase
         X = x;
         MaxSpeed = type switch
         {
-            TrainType.InterCity => 100,
-            TrainType.Teher => 65,
-            _ => 82
+            TrainType.InterCity => 120,
+            TrainType.Teher => 80,
+            _ => 100
         };
         PassengerManifestFactory.Populate(this);
         UpdateLayout();
