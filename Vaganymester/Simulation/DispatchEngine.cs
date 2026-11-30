@@ -231,7 +231,7 @@ public sealed class DispatchEngine : BindableBase
 
         // Menetrendi és rendkívüli vonatok közös, időrend szerinti feldolgozása.
         var due = Timetable.Where(p => !p.Spawned && p.DueSecond <= _elapsed)
-            .Select(p => (Time: (double)p.DueSecond, Plan: p, Manual: (RequestedTrain?)null));
+            .Select(p => (Time: (double)p.DueSecond, Plan: (ScheduleItem?)p, Manual: (RequestedTrain?)null));
         var manual = _manualQueue.Select(p => (Time: p.RequestedAt,
             Plan: (ScheduleItem?)null, Manual: (RequestedTrain?)p));
 
