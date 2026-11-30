@@ -81,12 +81,10 @@ class _DispatchScreenState extends State<DispatchScreen> {
           ),
           FilledButton(
             onPressed: () {
-              simulation.newShift();
-              _scoreRecorded = false;
-              setState(() => selectedTrainId = null);
               Navigator.pop(dialogContext);
+              _finishShift(save: false);
             },
-            child: const Text('ÚJRA'),
+            child: const Text('ÚJ SZOLGÁLAT'),
           ),
         ],
       ),
