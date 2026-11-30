@@ -52,7 +52,6 @@ public sealed class DispatchEngine : BindableBase
                     "FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", value ? "success" : "danger");
                 Raise(nameof(GameModeText));
             }
-            }
         }
     }
     public string GameModeText => SafetyEnabled ? "ARCADE" : "HARDCORE";
