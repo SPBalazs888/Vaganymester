@@ -19,6 +19,7 @@ public sealed class Turnout : BindableBase
             Raise(nameof(RouteText));
             Raise(nameof(HardcoreRouteText));
             Raise(nameof(StateText));
+            Raise(nameof(HardcoreBladePath));
             Raise(nameof(StraightBrush));
             Raise(nameof(BranchBrush));
         }
@@ -73,6 +74,15 @@ public sealed class Turnout : BindableBase
     public string StateText => IsMoving
         ? $"ÁLLÍTÁS ALATT → {(TargetTrack == 0 ? "egyenes" : "kitérő")}"
         : HardcoreRouteText;
+    public double HardcoreCanvasLeft => Code == "W1" ? 303 : 808;
+    public double HardcoreCanvasTop => 174;
+    public Geometry HardcoreBladePath => (Code, Track) switch
+    {
+        ("W1", 0) => Geometry.Parse("M 325,195 L 344,195"),
+        ("W1", _) => Geometry.Parse("M 325,195 L 338,213"),
+        ("W2", 0) => Geometry.Parse("M 830,195 L 811,195"),
+        _ => Geometry.Parse("M 830,195 L 817,213")
+    };
     public string LockText => IsLocked ? "LEZÁRVA" : "ÁLLÍTHATÓ";
     public string HardcoreLockText => IsMoving ? "ÁLLÍTÁS ALATT" : IsLocked ? "VÁGÁNYÚTBAN LEZÁRVA" : "ÁLLÍTHATÓ";
     public Brush StraightBrush => Track == 0 ? Brushes.MediumSpringGreen : Brushes.SlateGray;

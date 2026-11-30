@@ -117,10 +117,16 @@ public partial class MainWindow : Window
         RouteSummaryText.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         TrackSectionsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         HardcoreRouteLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeSignalsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreSignalsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeLegend.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreLegend.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTurnoutPaths.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreWestTurnoutBlade.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreEastTurnoutBlade.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         LineExitsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTurnoutsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTurnoutsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeWestSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ArcadeEastSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ArcadeTrack1SectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;

@@ -147,6 +147,12 @@
                                     <Path Data="M 740,195 L 830,195" Stroke="{Binding EastTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                     <Path Data="M 740,318 L 830,195" Stroke="{Binding EastTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 </Canvas>
+                                <Path x:Name="HardcoreWestTurnoutBlade" Data="{Binding WestTurnout.HardcoreBladePath}"
+                                      Stroke="#D8D8D8" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      IsHitTestVisible="False" Visibility="Collapsed"/>
+                                <Path x:Name="HardcoreEastTurnoutBlade" Data="{Binding EastTurnout.HardcoreBladePath}"
+                                      Stroke="#D8D8D8" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      IsHitTestVisible="False" Visibility="Collapsed"/>
                                 <Ellipse Canvas.Left="318" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <Ellipse Canvas.Left="823" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <Canvas x:Name="ArcadeLegend">
@@ -211,7 +217,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <ItemsControl ItemsSource="{Binding Signals}" Width="1200" Height="370">
+                            <ItemsControl x:Name="ArcadeSignalsLayer" ItemsSource="{Binding Signals}" Width="1200" Height="370">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
@@ -235,6 +241,34 @@
                                                            FontSize="12" FontWeight="Bold" Foreground="#E3F2FA"/>
                                                 <TextBlock Text="{Binding RouteRole}" HorizontalAlignment="Center"
                                                            FontSize="8" FontWeight="Bold" Foreground="#FFD45E"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <ItemsControl x:Name="HardcoreSignalsLayer" ItemsSource="{Binding Signals}" Width="1200" Height="370"
+                                          Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left" Value="{Binding HardcoreCanvasLeft}"/>
+                                        <Setter Property="Canvas.Top" Value="{Binding HardcoreCanvasTop}"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Tag="{Binding}" Click="Signal_Click" Width="58" Height="40"
+                                                Padding="0" BorderThickness="0" Background="Transparent"
+                                                ToolTip="{Binding Description}">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding Code}" HorizontalAlignment="Center"
+                                                           FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#E5C93A"/>
+                                                <Path Data="{Binding HardcoreSymbolGeometry}" HorizontalAlignment="Center"
+                                                      Width="20" Height="13" Margin="0,2,0,0"
+                                                      Fill="{Binding HardcoreAspectBrush}" Stretch="Fill"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -265,7 +299,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <ItemsControl ItemsSource="{Binding Turnouts}" Width="1200" Height="370">
+                            <ItemsControl x:Name="ArcadeTurnoutsLayer" ItemsSource="{Binding Turnouts}" Width="1200" Height="370">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>
                                     <Style TargetType="ContentPresenter">
@@ -299,6 +333,27 @@
                                     </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                            <ItemsControl x:Name="HardcoreTurnoutsLayer" ItemsSource="{Binding Turnouts}" Width="1200" Height="370"
+                                          Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left" Value="{Binding HardcoreCanvasLeft}"/>
+                                        <Setter Property="Canvas.Top" Value="{Binding HardcoreCanvasTop}"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Tag="{Binding}" Click="Turnout_Click" Width="44" Height="18"
+                                                Padding="0" Background="#050709" BorderThickness="0"
+                                                ToolTip="{Binding Description}">
+                                            <TextBlock Text="{Binding Code}" FontFamily="Consolas" FontSize="9"
+                                                       FontWeight="Bold" Foreground="#E5C93A"/>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
                             <ItemsControl x:Name="ArcadeTrainsLayer" ItemsSource="{Binding Trains}" Width="1200" Height="370">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

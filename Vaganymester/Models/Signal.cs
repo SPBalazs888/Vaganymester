@@ -5,6 +5,9 @@ namespace Vaganymester.Models;
 
 public sealed class Signal : BindableBase
 {
+    private static readonly Geometry RightwardSignalArrow = Geometry.Parse("M 0,0 L 9,6 L 0,12 Z M 10,0 L 19,6 L 10,12 Z");
+    private static readonly Geometry LeftwardSignalArrow = Geometry.Parse("M 19,0 L 10,6 L 19,12 Z M 9,0 L 0,6 L 9,12 Z");
+
     public string Code { get; }
     public string Description { get; }
     public double Position { get; }
@@ -22,6 +25,7 @@ public sealed class Signal : BindableBase
             if (!Set(ref _isGreen, value)) return;
             Raise(nameof(Aspect));
             Raise(nameof(LampBrush));
+            Raise(nameof(HardcoreAspectBrush));
             Raise(nameof(AspectText));
         }
     }
@@ -84,6 +88,10 @@ public sealed class Signal : BindableBase
     public string Aspect => IsGreen ? "TOVÁBBHALADÁS" : "MEGÁLLJ!";
     public string AspectText => string.IsNullOrEmpty(RouteRole) ? Aspect : $"{Aspect}  ·  {RouteRole}";
     public Brush LampBrush => IsGreen ? Brushes.LimeGreen : Brushes.OrangeRed;
+    public Geometry HardcoreSymbolGeometry => Direction > 0 ? RightwardSignalArrow : LeftwardSignalArrow;
+    public Brush HardcoreAspectBrush => IsGreen ? Brushes.LimeGreen : Brushes.SlateGray;
+    public double HardcoreCanvasLeft => CanvasLeft - 17;
+    public double HardcoreCanvasTop => CanvasTop + 37;
 
     public Signal(string code, string description, double position, int direction,
         int track, double canvasLeft, double canvasTop)
@@ -97,4 +105,5 @@ public sealed class Signal : BindableBase
         CanvasTop = canvasTop;
     }
 }
+
 
