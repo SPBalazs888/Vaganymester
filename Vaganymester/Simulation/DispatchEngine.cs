@@ -49,8 +49,11 @@ public sealed class DispatchEngine : BindableBase
             if (Set(ref _safetyEnabled, value))
                 Log(value ? "Biztonságos üzem: vágányút-ellenőrzés BE." :
                     "FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", value ? "success" : "danger");
+                Raise(nameof(GameModeText));
+            }
         }
     }
+    public string GameModeText => SafetyEnabled ? "ARCADE" : "HARDCORE";
 
     private double _timeFactor = 1;
     public double TimeFactor
@@ -150,7 +153,6 @@ public sealed class DispatchEngine : BindableBase
         ArrivedCount = 0;
         CollisionCount = 0;
         IsRunning = true;
-        SafetyEnabled = true;
         SystemMessage = "Állomás üzemkész. Állíts váltót, majd jelzőt, és engedd a vonatokat!";
 
         Drivers.Add(new Driver("Kovács András", "22 év gyakorlat", 1.15, "MV-101"));
