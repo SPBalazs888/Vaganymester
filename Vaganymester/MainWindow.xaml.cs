@@ -41,7 +41,27 @@ public partial class MainWindow : Window
             foreach (Train oldTrain in e.OldItems)
                 if (_detailsWindows.TryGetValue(oldTrain, out var window)) window.Close();
         };
+    }
+
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (!SelectGameMode())
+        {
+            Close();
+            return;
+        }
         _timer.Start();
+    }
+
+    private bool SelectGameMode()
+    {
+        var selector = new GameModeDialog(isHardcore: !Engine.SafetyEnabled)
+        {
+            Owner = this
+        };
+        if (selector.ShowDialog() != true) return false;
+        Engine.SafetyEnabled = !selector.IsHardcore;
+        return true;
     }
 
     private void AddNeighborCommunicationButton()
@@ -135,7 +155,10 @@ public partial class MainWindow : Window
     }
 
     private void PlayPause_Click(object sender, RoutedEventArgs e) => Engine.IsRunning = !Engine.IsRunning;
-    private void Reset_Click(object sender, RoutedEventArgs e) => ResetSimulation();
+    private void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectGameMode()) ResetSimulation();
+    }
 
     private void ResetSimulation()
     {
