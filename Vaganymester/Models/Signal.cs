@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using System.Windows;
 
 namespace Vaganymester.Models;
 
@@ -35,6 +36,50 @@ public sealed class Signal : BindableBase
             Raise(nameof(AspectText));
         }
     }
+
+    private bool _isRouteStartSelected;
+    public bool IsRouteStartSelected
+    {
+        get => _isRouteStartSelected;
+        set
+        {
+            if (!Set(ref _isRouteStartSelected, value)) return;
+            Raise(nameof(SelectionBorderBrush));
+            Raise(nameof(SelectionBorderThickness));
+        }
+    }
+
+    private bool _isSelectableRouteDestination;
+    public bool IsSelectableRouteDestination
+    {
+        get => _isSelectableRouteDestination;
+        set
+        {
+            if (!Set(ref _isSelectableRouteDestination, value)) return;
+            Raise(nameof(SelectionBorderBrush));
+            Raise(nameof(SelectionBorderThickness));
+        }
+    }
+
+    private bool _isSelectedRouteDestination;
+    public bool IsSelectedRouteDestination
+    {
+        get => _isSelectedRouteDestination;
+        set
+        {
+            if (!Set(ref _isSelectedRouteDestination, value)) return;
+            Raise(nameof(SelectionBorderBrush));
+            Raise(nameof(SelectionBorderThickness));
+        }
+    }
+
+    public Brush SelectionBorderBrush => IsRouteStartSelected || IsSelectedRouteDestination
+        ? Brushes.Gold
+        : IsSelectableRouteDestination ? Brushes.DeepSkyBlue : Brushes.Transparent;
+
+    public Thickness SelectionBorderThickness => IsRouteStartSelected || IsSelectedRouteDestination
+        ? new Thickness(3)
+        : IsSelectableRouteDestination ? new Thickness(2) : new Thickness(1);
 
     public string Aspect => IsGreen ? "TOVÁBBHALADÁS" : "MEGÁLLJ!";
     public string AspectText => string.IsNullOrEmpty(RouteRole) ? Aspect : $"{Aspect}  ·  {RouteRole}";

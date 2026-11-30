@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = Engine;
+        Engine.PropertyChanged += Engine_PropertyChanged;
         _previousWindowBounds = new Rect(Left, Top, Width, Height);
         NeighborMessages.Add("Állomásközi üzenetek: a szomszédos állomások elérhetők.");
         AddNeighborCommunicationButton();
@@ -105,7 +106,7 @@ public partial class MainWindow : Window
             ? "Kézi üzem: a szolgálattevő felel a vágányút szabadságának ellenőrzéséért és a jelző kezeléséért."
             : "Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át.";
         MapHint.Text = hardcore
-            ? "Vonat kiválasztása: szolgálati adatok megjelenítése"
+            ? Engine.RouteInteractionHint
             : "Kattints egy vonatra az utastér megnyitásához!";
 
         if (hardcore)
@@ -125,10 +126,11 @@ public partial class MainWindow : Window
         Grid.SetColumnSpan(TrackPanel, hardcore ? 2 : 1);
         TrackPanel.Margin = hardcore ? new Thickness(0) : new Thickness(0, 0, 12, 0);
         TrackPanel.Padding = hardcore ? new Thickness(0) : new Thickness(12);
-        MapHeading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        MapHeading.Visibility = Visibility.Visible;
         TrackPanelGridRows(hardcore);
         SystemMessageBar.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
-        MapHint.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        MapHint.Visibility = Visibility.Visible;
+        UpdateRouteCommandArea();
         WaitingSummaryText.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         WindowStyle = hardcore ? WindowStyle.None : WindowStyle.SingleBorderWindow;
         ResizeMode = hardcore ? ResizeMode.NoResize : ResizeMode.CanResize;
@@ -221,7 +223,7 @@ public partial class MainWindow : Window
     private void TrackPanelGridRows(bool hardcore)
     {
         var rows = ((Grid)TrackPanel.Child).RowDefinitions;
-        rows[0].Height = hardcore ? new GridLength(0) : GridLength.Auto;
+        rows[0].Height = GridLength.Auto;
         rows[1].Height = new GridLength(1, GridUnitType.Star);
         rows[2].Height = hardcore ? new GridLength(0) : GridLength.Auto;
         rows[3].Height = hardcore ? new GridLength(0) : GridLength.Auto;
@@ -388,43 +390,12 @@ public partial class MainWindow : Window
 
     private void Signal_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: Signal signal } button) return;
-        Engine.SelectedSignal = signal;
+        if (sender is Button { Tag: Signal signal }) Engine.SelectSignalOnMap(signal);
+    }
 
-        var menu = CreateObjectMenu(button, signal.Code, signal.Description);
-        if (Engine.CanStartRouteAt(signal))
-        {
-            var start = CreateMenuItem("Start");
-            start.Click += (_, _) => Engine.SetRouteStart(signal);
-            menu.Items.Add(start);
-        }
-        if (Engine.RouteStartSignal == signal)
-        {
-            var cancelStart = CreateMenuItem("Start kijelölés törlése");
-            cancelStart.Click += (_, _) => Engine.CancelRouteStart();
-            menu.Items.Add(cancelStart);
-        }
-        if (Engine.CanUseAsRouteDestination(signal))
-        {
-            var destination = CreateMenuItem("Cél");
-            destination.Click += (_, _) => Engine.SetRouteDestination(signal);
-            menu.Items.Add(destination);
-        }
-        if (signal.IsGreen)
-        {
-            var stop = CreateMenuItem("Jelző Megállj!");
-            stop.Click += (_, _) => ConfirmStopSignal(signal);
-            menu.Items.Add(stop);
-        }
-        if (Engine.HasRouteFor(signal))
-        {
-            var release = CreateMenuItem("Vágányút oldása");
-            release.Click += (_, _) => Engine.ReleaseRoute(signal);
-            menu.Items.Add(release);
-        }
-        if (menu.Items.Count == 1)
-            menu.Items.Add(CreateMenuItem(signal.Aspect, enabled: false));
-        menu.IsOpen = true;
+    private void LineExit_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: LineExit lineExit }) Engine.SelectLineExitOnMap(lineExit);
     }
 
     private static ContextMenu CreateObjectMenu(Button button, string code, string description)
@@ -461,8 +432,43 @@ public partial class MainWindow : Window
         if (answer == MessageBoxResult.Yes) Engine.SetSignal(signal, false);
     }
 
-    private void SignalStart_Click(object sender, RoutedEventArgs e) => Engine.SetRouteStart(Engine.SelectedSignal);
-    private void SignalDestination_Click(object sender, RoutedEventArgs e) => Engine.SetRouteDestination(Engine.SelectedSignal);
+    private void PrepareRouteCommand_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.PrepareTrainRouteCommand();
+        UpdateRouteCommandArea();
+    }
+
+    private void SendRouteCommand_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.SendTrainRouteCommand();
+        UpdateRouteCommandArea();
+    }
+
+    private void CancelRouteCommand_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.CancelSelectedRouteCommand();
+        UpdateRouteCommandArea();
+    }
+
+    private void Engine_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DispatchEngine.HasSelectedRoute) or
+            nameof(DispatchEngine.IsRouteCommandArmed) or
+            nameof(DispatchEngine.RouteStartSignal) or
+            nameof(DispatchEngine.SelectedRouteDestinationCode))
+            UpdateRouteCommandArea();
+    }
+
+    private void UpdateRouteCommandArea()
+    {
+        bool hasPair = Engine.HasSelectedRoute;
+        RouteCommandPanel.Visibility = hasPair ? Visibility.Visible : Visibility.Collapsed;
+        MapHint.Visibility = hasPair ? Visibility.Collapsed : Visibility.Visible;
+        MapHint.Text = Engine.RouteInteractionHint;
+        PrepareRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Collapsed : Visibility.Visible;
+        SendRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void SignalRed_Click(object sender, RoutedEventArgs e)
     {
         if (Engine.SelectedSignal is Signal signal) ConfirmStopSignal(signal);

@@ -160,13 +160,15 @@ public sealed class HardcoreToolsWindow : Window
         panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         var signalPanel = new StackPanel { Margin = new Thickness(8) };
-        signalPanel.Children.Add(Heading("JELZŐ / ÚTVONALKÉRÉS"));
+        signalPanel.Children.Add(Heading("JELZŐ / VÁGÁNYÚT PARANCS"));
         signalPanel.Children.Add(_signals);
         var actions = new WrapPanel();
-        actions.Children.Add(ActionButton("START", (_, _) =>
-            _engine.SetRouteStart(_signals.SelectedItem as Signal)));
-        actions.Children.Add(ActionButton("CÉL", (_, _) =>
-            _engine.SetRouteDestination(_signals.SelectedItem as Signal)));
+        actions.Children.Add(ActionButton("VONATVÁGÁNYÚT", (_, _) =>
+            _engine.PrepareTrainRouteCommand()));
+        actions.Children.Add(ActionButton("KÜLDÉS", (_, _) =>
+            _engine.SendTrainRouteCommand()));
+        actions.Children.Add(ActionButton("MÉGSE", (_, _) =>
+            _engine.CancelSelectedRouteCommand()));
         actions.Children.Add(ActionButton("JELZŐ MEGÁLLJ!", (_, _) => ConfirmSignalStop()));
         actions.Children.Add(ActionButton("ÚTVONAL OLDÁSA", (_, _) =>
             _engine.ReleaseRoute(_signals.SelectedItem as Signal)));
