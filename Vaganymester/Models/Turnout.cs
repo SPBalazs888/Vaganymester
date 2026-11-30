@@ -76,12 +76,15 @@ public sealed class Turnout : BindableBase
         : HardcoreRouteText;
     public double HardcoreCanvasLeft => Code == "W1" ? 303 : 808;
     public double HardcoreCanvasTop => 174;
+    public Geometry HardcoreSwitchGeometry => Code == "W1"
+        ? Geometry.Parse("M 0,20 L 44,20 M 22,20 L 36,32")
+        : Geometry.Parse("M 0,20 L 44,20 M 22,20 L 8,32");
     public Geometry HardcoreBladePath => (Code, Track) switch
     {
-        ("W1", 0) => Geometry.Parse("M 325,195 L 344,195"),
-        ("W1", _) => Geometry.Parse("M 325,195 L 338,213"),
-        ("W2", 0) => Geometry.Parse("M 830,195 L 811,195"),
-        _ => Geometry.Parse("M 830,195 L 817,213")
+        ("W1", 0) => Geometry.Parse("M 22,20 L 31,20"),
+        ("W1", _) => Geometry.Parse("M 22,20 L 29,26"),
+        ("W2", 0) => Geometry.Parse("M 22,20 L 13,20"),
+        _ => Geometry.Parse("M 22,20 L 15,26")
     };
     public string LockText => IsLocked ? "LEZÁRVA" : "ÁLLÍTHATÓ";
     public string HardcoreLockText => IsMoving ? "ÁLLÍTÁS ALATT" : IsLocked ? "VÁGÁNYÚTBAN LEZÁRVA" : "ÁLLÍTHATÓ";

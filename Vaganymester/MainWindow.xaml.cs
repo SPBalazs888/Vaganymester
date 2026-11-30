@@ -122,8 +122,8 @@ public partial class MainWindow : Window
         ArcadeLegend.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreLegend.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTurnoutPaths.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
-        HardcoreWestTurnoutBlade.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
-        HardcoreEastTurnoutBlade.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeWestTurnoutNode.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeEastTurnoutNode.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         LineExitsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTurnoutsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTurnoutsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;

@@ -147,14 +147,8 @@
                                     <Path Data="M 740,195 L 830,195" Stroke="{Binding EastTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                     <Path Data="M 740,318 L 830,195" Stroke="{Binding EastTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 </Canvas>
-                                <Path x:Name="HardcoreWestTurnoutBlade" Data="{Binding WestTurnout.HardcoreBladePath}"
-                                      Stroke="#D8D8D8" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      IsHitTestVisible="False" Visibility="Collapsed"/>
-                                <Path x:Name="HardcoreEastTurnoutBlade" Data="{Binding EastTurnout.HardcoreBladePath}"
-                                      Stroke="#D8D8D8" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      IsHitTestVisible="False" Visibility="Collapsed"/>
-                                <Ellipse Canvas.Left="318" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
-                                <Ellipse Canvas.Left="823" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
+                                <Ellipse x:Name="ArcadeWestTurnoutNode" Canvas.Left="318" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
+                                <Ellipse x:Name="ArcadeEastTurnoutNode" Canvas.Left="823" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <Canvas x:Name="ArcadeLegend">
                                     <TextBlock Canvas.Left="30" Canvas.Top="295" Text="JELMAGYARÁZAT" Foreground="#8AA6B7" FontSize="11"/>
                                     <Ellipse Canvas.Left="30" Canvas.Top="318" Width="11" Height="11" Fill="LimeGreen"/>
@@ -345,11 +339,17 @@
                                 </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding}" Click="Turnout_Click" Width="44" Height="18"
-                                                Padding="0" Background="#050709" BorderThickness="0"
+                                        <Button Tag="{Binding}" Click="Turnout_Click" Width="44" Height="34"
+                                                Padding="0" Background="Transparent" BorderThickness="0"
                                                 ToolTip="{Binding Description}">
-                                            <TextBlock Text="{Binding Code}" FontFamily="Consolas" FontSize="9"
-                                                       FontWeight="Bold" Foreground="#E5C93A"/>
+                                            <Canvas Width="44" Height="34">
+                                                <TextBlock Canvas.Left="1" Canvas.Top="0" Text="{Binding Code}"
+                                                           FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#E5C93A"/>
+                                                <Path Data="{Binding HardcoreSwitchGeometry}" Stroke="#78848A" StrokeThickness="2"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
+                                                <Path Data="{Binding HardcoreBladePath}" Stroke="#D8D8D8" StrokeThickness="3"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
+                                            </Canvas>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
