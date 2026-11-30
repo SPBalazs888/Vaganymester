@@ -200,9 +200,8 @@ public sealed class DispatchEngine : BindableBase
 
     private void RefreshActiveRoutePaths()
     {
+        // A zöld útvonal a lefoglalt menetet mutatja; a jelző állása ettől független.
         var pathData = _routeDestinations
-            .Where(route => !_pendingRoutes.ContainsKey(route.Key) ||
-                Signals.FirstOrDefault(signal => signal.Code == route.Key)?.IsGreen == true)
             .OrderBy(route => route.Key, StringComparer.Ordinal)
             .Select(route => RoutePathData(route.Key, route.Value))
             .OfType<string>()
