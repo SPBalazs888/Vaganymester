@@ -140,8 +140,8 @@
             <Setter Property="BorderBrush" Value="#50758C"/>
         </Style>
         <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#12283A"/>
-            <Setter Property="Background" Value="#F3F8FC"/>
+            <Setter Property="Foreground" Value="#F0F6FC"/>
+            <Setter Property="Background" Value="#132B3B"/>
         </Style>
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="#EDF6FD"/>
