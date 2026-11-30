@@ -224,7 +224,7 @@
 
                     <StackPanel Grid.Row="3" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="ÚJ RENDKÍVÜLI VONAT" FontWeight="Bold" Foreground="#A8C3D2" VerticalAlignment="Center" Margin="2,0,12,0"/>
-                        <ComboBox x:Name="DirectionPicker" SelectedIndex="0" Width="140" Margin="0,0,7,0" Background="#E8F2F8" Foreground="#12283A">
+                        <ComboBox x:Name="DirectionPicker" SelectedIndex="0" Width="140" Margin="0,0,7,0">
                             <ComboBoxItem Content="Nyugatról érkezik"/>
                             <ComboBoxItem Content="Keletről érkezik"/>
                         </ComboBox>
