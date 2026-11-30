@@ -10,7 +10,7 @@ namespace Vaganymester;
 
 public partial class MainWindow : Window
 {
-    public DispatchEngine Engine { get; } = new();
+    public DispatchEngine Engine { get; }
     public ObservableCollection<string> NeighborMessages { get; } = new();
     private readonly DispatcherTimer _timer;
     private readonly Dictionary<Train, TrainDetailsWindow> _detailsWindows = new();
@@ -19,8 +19,9 @@ public partial class MainWindow : Window
     private Rect _previousWindowBounds;
     private NeighborCommunicationWindow? _neighborWindow;
 
-    public MainWindow(bool isHardcore)
+    public MainWindow(bool isHardcore, StationMap map)
     {
+        Engine = new DispatchEngine(map);
         InitializeComponent();
         Engine.SafetyEnabled = !isHardcore;
         DataContext = Engine;

@@ -1,23 +1,26 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Vaganymester.Models;
 
 namespace Vaganymester;
 
 public sealed class GameModeDialog : Window
 {
     private readonly RadioButton _hardcoreOption;
+    private readonly ComboBox? _mapPicker;
 
     public bool IsHardcore => _hardcoreOption.IsChecked == true;
+    public StationMap? SelectedMap => _mapPicker?.SelectedItem as StationMap;
 
-    public GameModeDialog(bool isHardcore, bool chooseLanguage = false)
+    public GameModeDialog(bool isHardcore, bool isStartup = false)
     {
         Width = 470;
         SizeToContent = SizeToContent.Height;
         MinWidth = 430;
         MinHeight = 290;
         ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = chooseLanguage ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
+        WindowStartupLocation = isStartup ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(Color.FromRgb(9, 23, 35));
         Foreground = new SolidColorBrush(Color.FromRgb(240, 246, 252));
 
@@ -80,7 +83,8 @@ public sealed class GameModeDialog : Window
             Margin = new Thickness(0, 0, 0, 10)
         };
         content.Children.Add(heading);
-        if (chooseLanguage)
+        Label? mapLabel = null;
+        if (isStartup)
         {
             var languagePicker = new ComboBox
             {
@@ -97,6 +101,24 @@ public sealed class GameModeDialog : Window
                 UpdateLabels();
             };
             content.Children.Add(languagePicker);
+
+            _mapPicker = new ComboBox
+            {
+                ItemsSource = StationMap.Available,
+                DisplayMemberPath = nameof(StationMap.Name),
+                SelectedIndex = 0,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            mapLabel = new Label
+            {
+                Target = _mapPicker,
+                Foreground = Foreground,
+                Padding = new Thickness(0, 4, 0, 4)
+            };
+            content.Children.Add(mapLabel);
+            content.Children.Add(_mapPicker);
+            startButton.IsEnabled = SelectedMap is not null;
+            _mapPicker.SelectionChanged += (_, _) => startButton.IsEnabled = SelectedMap is not null;
         }
         content.Children.Add(arcadeOption);
         content.Children.Add(_hardcoreOption);
@@ -107,8 +129,13 @@ public sealed class GameModeDialog : Window
 
         void UpdateLabels()
         {
-            Title = UiLanguage.Text("Válassz játékmódot", "Choose a game mode");
-            heading.Text = UiLanguage.Text("VÁLASSZ JÁTÉKMÓDOT", "CHOOSE A GAME MODE");
+            Title = isStartup
+                ? UiLanguage.Text("Pálya és játékmód", "Map and game mode")
+                : UiLanguage.Text("Válassz játékmódot", "Choose a game mode");
+            heading.Text = isStartup
+                ? UiLanguage.Text("PÁLYA ÉS JÁTÉKMÓD", "MAP AND GAME MODE")
+                : UiLanguage.Text("VÁLASSZ JÁTÉKMÓDOT", "CHOOSE A GAME MODE");
+            if (mapLabel is not null) mapLabel.Content = UiLanguage.Text("_Pálya", "_Map");
             arcadeOption.Content = UiLanguage.Text("Arcade — biztonsági ellenőrzéssel", "Arcade — with safety checks");
             _hardcoreOption.Content = UiLanguage.Text("Hardcore — biztonsági ellenőrzés nélkül", "Hardcore — without safety checks");
             startButton.Content = UiLanguage.Text("Játék indítása", "Start game");
