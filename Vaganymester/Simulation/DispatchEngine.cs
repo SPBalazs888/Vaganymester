@@ -86,7 +86,7 @@ public sealed class DispatchEngine : BindableBase
     private bool IsBusy(string section) => Trains.Any(t => Occupies(t, section));
     private bool IsRouteSet(string section) =>
         Trains.Any(t => t.PendingSection == section) ||
-        Signals.Any(s => s.IsGreen && DestinationFor(s) == section);
+        _routeReservations.Values.Contains(section);
     private string SectionLabel(string section, string name) => IsBusy(section)
         ? $"{name}: FOGLALT"
         : IsRouteSet(section) ? $"{name}: ÚTVONAL BEÁLLÍTVA" : $"{name}: SZABAD";
@@ -119,6 +119,7 @@ public sealed class DispatchEngine : BindableBase
     private sealed record RequestedTrain(string Number, int Direction, TrainType Type,
         string Destination, double RequestedAt);
     private readonly List<RequestedTrain> _manualQueue = new();
+    private readonly Dictionary<string, string> _routeReservations = new();
 
     public int WaitingCount => Timetable.Count(p => !p.Spawned && p.DueSecond <= _elapsed) + _manualQueue.Count;
     public string WaitingSummary
@@ -152,6 +153,7 @@ public sealed class DispatchEngine : BindableBase
         _elapsed = 0;
         _manualCounter = 9000;
         _manualQueue.Clear();
+        _routeReservations.Clear();
         SelectedTrain = null;
         SelectedSignal = null;
         SelectedTurnout = null;
@@ -353,13 +355,16 @@ public sealed class DispatchEngine : BindableBase
     {
         if (signal == null) return;
         if (signal.IsGreen == green) return;
-        if (green && SafetyEnabled && !CanClearSignal(signal, out string reason))
+        if (green && !CanClearSignal(signal, out string reason))
         {
-            Log($"{signal.Code}: szabad jelzés elutasítva. {reason}", "warning");
-            SystemMessage = $"Vágányút nem állítható: {reason}";
+            Log($"{signal.Code}: a vágányút nem állítható be. {reason}", "warning");
+            SystemMessage = $"Vágányút-kérés elutasítva: {reason}";
             return;
         }
         signal.IsGreen = green;
+        if (green) _routeReservations[signal.Code] = DestinationFor(signal);
+        else if (!Trains.Any(t => IsApproaching(t, signal) || Occupies(t, DestinationFor(signal))))
+            _routeReservations.Remove(signal.Code);
         UpdateTurnoutLocks();
         RefreshSectionIndicators();
         if (green)
@@ -374,6 +379,44 @@ public sealed class DispatchEngine : BindableBase
             Log($"{signal.Code}: MEGÁLLJ jelzés.");
             SystemMessage = $"{signal.Code} vörösre állítva.";
         }
+    }
+
+    public void RequestRoute(Signal? signal, int requestedTrack)
+    {
+        if (signal == null) return;
+
+        Turnout? entryTurnout = signal.Code switch
+        {
+            "N-BE" => WestTurnout,
+            "K-BE" => EastTurnout,
+            _ => null
+        };
+        int previousTrack = entryTurnout?.Track ?? 0;
+        if (entryTurnout != null)
+        {
+            int targetTrack = Math.Clamp(requestedTrack, 0, 1);
+            UpdateTurnoutLocks();
+            if (entryTurnout.IsLocked && entryTurnout.Track != targetTrack)
+            {
+                SystemMessage = $"{entryTurnout.Code}: a váltókörzet lezárt vagy foglalt; a kért vágányút nem építhető fel.";
+                Log($"{signal.Code}: vágányút-kérés elutasítva, {entryTurnout.Code} lezárva.", "warning");
+                return;
+            }
+            entryTurnout.Track = targetTrack;
+            RefreshSectionIndicators();
+        }
+
+        if (!CanClearSignal(signal, out string reason))
+        {
+            if (entryTurnout != null) entryTurnout.Track = previousTrack;
+            UpdateTurnoutLocks();
+            RefreshSectionIndicators();
+            Log($"{signal.Code}: vágányút-kérés elutasítva. {reason}", "warning");
+            SystemMessage = $"Vágányút-kérés elutasítva: {reason}";
+            return;
+        }
+
+        SetSignal(signal, true);
     }
 
     private bool CanClearSignal(Signal signal, out string reason)
@@ -395,13 +438,35 @@ public sealed class DispatchEngine : BindableBase
             return false;
         }
 
-        if (Signals.Any(s => s != signal && s.IsGreen && DestinationFor(s) == destination))
+        if (_routeReservations.Any(route => route.Key != signal.Code && route.Value == destination))
         {
-            reason = "Másik szabad jelző ugyanarra a szakaszra vezet.";
+            reason = "Másik menet vágányútja már le van zárva erre a szakaszra.";
             return false;
         }
         reason = "";
         return true;
+    }
+
+    private static bool IsApproaching(Train train, Signal signal)
+    {
+        if (train.Crashed || train.Direction != signal.Direction) return false;
+        double distance = train.Direction * (signal.Position - train.X);
+        return distance >= 0 && distance <= 600;
+    }
+
+    public void ReleaseRoute(Signal? signal)
+    {
+        if (signal == null || !_routeReservations.TryGetValue(signal.Code, out string? destination)) return;
+        if (signal.IsGreen || IsBusy(destination) || Trains.Any(t => IsApproaching(t, signal)))
+        {
+            SystemMessage = $"{signal.Code}: a vágányút még nem oldható fel.";
+            return;
+        }
+        _routeReservations.Remove(signal.Code);
+        UpdateTurnoutLocks();
+        RefreshSectionIndicators();
+        SystemMessage = $"{signal.Code}: vágányút felszabadult.";
+        Log($"{signal.Code}: vágányút felszabadult.");
     }
 
     private string DestinationFor(Signal s) => s.Code switch
@@ -432,7 +497,7 @@ public sealed class DispatchEngine : BindableBase
     {
         if (point == null) return;
         UpdateTurnoutLocks();
-        if (point.IsLocked && SafetyEnabled)
+        if (point.IsLocked)
         {
             Log($"{point.Code} váltó állítása tiltva: lezárt vágányút vagy áthaladó vonat!", "warning");
             SystemMessage = $"{point.Code} lezárva, amíg vonat tartózkodik rajta vagy vágányút foglalja.";
@@ -448,10 +513,10 @@ public sealed class DispatchEngine : BindableBase
     {
         // A kijárati jelző előtt álló vonat még nem zárja le a kitérőt:
         // így a forgalmista ekkor is be tudja állítani a megfelelő kijárati vágányutat.
-        WestTurnout.IsLocked = Signals.Any(s => s.IsGreen && (s.Code == "N-BE" || s.Code.EndsWith("-N")))
+        WestTurnout.IsLocked = _routeReservations.Keys.Any(code => code == "N-BE" || code.EndsWith("-N"))
             || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
                 (t.Direction > 0 ? t.X > 260 && t.X < 510 : t.X > 245 && t.X < 430));
-        EastTurnout.IsLocked = Signals.Any(s => s.IsGreen && (s.Code == "K-BE" || s.Code.EndsWith("-K")))
+        EastTurnout.IsLocked = _routeReservations.Keys.Any(code => code == "K-BE" || code.EndsWith("-K"))
             || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
                 (t.Direction < 0 ? t.X > 665 && t.X < 960 : t.X > 745 && t.X < 910));
     }
@@ -593,6 +658,7 @@ public sealed class DispatchEngine : BindableBase
             signal.IsGreen = false; // automatikus visszaállás a vonat elhaladása után
         }
         train.PendingSection = DestinationFor(signal);
+        _routeReservations.Remove(signal.Code);
         if (signal.Code == "N-BE") train.Track = WestTurnout.Track;
         if (signal.Code == "K-BE") train.Track = EastTurnout.Track;
         UpdateTurnoutLocks();

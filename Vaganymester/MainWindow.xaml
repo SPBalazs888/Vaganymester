@@ -92,7 +92,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="ÉLŐ VÁGÁNYRAJZ" FontWeight="Bold" FontSize="15"/>
+                                <TextBlock Text="ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" FontWeight="Bold" FontSize="15"/>
                         <TextBlock x:Name="MapHint" Grid.Column="1" Text="Vonat kiválasztása: szolgálati adatok megjelenítése" Foreground="#85A3B6" FontSize="12"/>
                     </Grid>
 
@@ -240,7 +240,7 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="12,13">
                                 <TextBlock Text="Kijelölt jelző" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <ListBox ItemsSource="{Binding Signals}" SelectedItem="{Binding SelectedSignal, Mode=TwoWay}" Height="170">
+                                <ListBox ItemsSource="{Binding Signals}" SelectedItem="{Binding SelectedSignal, Mode=TwoWay}" SelectionChanged="SignalSelection_Changed" Height="170">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Grid>
@@ -253,10 +253,16 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                                 <StackPanel Orientation="Horizontal" Margin="0,9,0,5">
-                                    <Button Content="●  SZABAD" Click="SignalGreen_Click" Style="{StaticResource AccentButton}" Width="147"/>
+                                    <Button Content="VÁGÁNYÚT KÉRÉSE" Click="SignalGreen_Click" Style="{StaticResource AccentButton}" Width="180"/>
                                     <Button Content="●  MEGÁLLJ" Click="SignalRed_Click" Style="{StaticResource DangerButton}" Width="147"/>
+                                    <Button Content="VÁGÁNYÚT OLDÁSA" Click="ReleaseRoute_Click"/>
                                 </StackPanel>
                                 <Separator Margin="0,7" Background="#37505F"/>
+                                <TextBlock x:Name="RouteTrackLabel" Text="CÉLVÁGÁNY (BEJÁRATI MENET)" FontSize="11" FontWeight="Bold" Foreground="#9AB6C6" Margin="0,2,0,4"/>
+                                <ComboBox x:Name="RouteTrackPicker" SelectedIndex="0" Margin="2,0,2,8">
+                                    <ComboBoxItem Content="I. vágány"/>
+                                    <ComboBoxItem Content="II. vágány"/>
+                                </ComboBox>
                                 <TextBlock Text="Kijelölt váltó" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <ListBox ItemsSource="{Binding Turnouts}" SelectedItem="{Binding SelectedTurnout, Mode=TwoWay}" Height="86">
                                     <ListBox.ItemTemplate>

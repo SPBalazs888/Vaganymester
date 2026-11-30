@@ -117,13 +117,13 @@ public partial class MainWindow : Window
                 });
                 border.CornerRadius = new CornerRadius(1);
                 border.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 80, 81));
-                border.Background = new SolidColorBrush(Color.FromRgb(29, 33, 34));
+                border.Background = new SolidColorBrush(Color.FromRgb(8, 10, 11));
             }
             else if (element is Canvas canvas && canvas.Background is SolidColorBrush)
             {
                 var background = canvas.Background;
                 _themeRestorers.Add(() => canvas.Background = background);
-                canvas.Background = new SolidColorBrush(Color.FromRgb(14, 17, 18));
+                canvas.Background = new SolidColorBrush(Color.FromRgb(0, 0, 0));
             }
             else if (element is Button button && button.Background is SolidColorBrush fill && fill.Color.A > 0)
             {
@@ -166,7 +166,7 @@ public partial class MainWindow : Window
             Foreground = oldForeground;
             Title = "VÁGÁNYMESTER | Forgalmi szolgálattevő szimulátor";
         });
-        Background = new SolidColorBrush(Color.FromRgb(22, 25, 26));
+        Background = new SolidColorBrush(Color.FromRgb(0, 0, 0));
         Foreground = new SolidColorBrush(Color.FromRgb(221, 225, 224));
     }
 
@@ -302,12 +302,20 @@ public partial class MainWindow : Window
         AdvanceSimulation(Engine.Step);
     }
 
+    private void SignalSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        bool isEntry = Engine.SelectedSignal?.Code is "N-BE" or "K-BE";
+        RouteTrackPicker.IsEnabled = isEntry;
+        RouteTrackLabel.Text = isEntry ? "CÉLVÁGÁNY (BEJÁRATI MENET)" : "KIJÁRATI VÁGÁNYÚT";
+    }
+
     private void Signal_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: Signal signal }) Engine.SelectedSignal = signal;
     }
-    private void SignalGreen_Click(object sender, RoutedEventArgs e) => Engine.SetSignal(Engine.SelectedSignal, true);
+    private void SignalGreen_Click(object sender, RoutedEventArgs e) => Engine.RequestRoute(Engine.SelectedSignal, RouteTrackPicker.SelectedIndex);
     private void SignalRed_Click(object sender, RoutedEventArgs e) => Engine.SetSignal(Engine.SelectedSignal, false);
+    private void ReleaseRoute_Click(object sender, RoutedEventArgs e) => Engine.ReleaseRoute(Engine.SelectedSignal);
 
     private void Turnout_Click(object sender, RoutedEventArgs e)
     {
