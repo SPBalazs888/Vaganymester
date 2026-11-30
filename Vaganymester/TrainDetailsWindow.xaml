@@ -137,7 +137,7 @@
                         <StackPanel>
                             <TextBlock Text="HELYSZERKESZTÉS (SZIMULÁCIÓ)" FontWeight="Bold" Foreground="#BFD7E5"/>
                             <TextBlock x:Name="SeatInfo" Text="Válassz egy ülést a rajzon!" TextWrapping="Wrap" Margin="0,7,0,5"/>
-                            <TextBox x:Name="PassengerNameBox" Height="30" Padding="7,5" Background="#F0F6F9" Foreground="#142330" ToolTip="Utas neve"/>
+                            <TextBox x:Name="PassengerNameBox" Height="30" Padding="7,5" ToolTip="Utas neve"/>
                             <WrapPanel Margin="0,8,0,0">
                                 <Button Content="Utas beültetése" Click="Board_Click" Style="{StaticResource AccentButton}"/>
                                 <Button Content="Hely felszabadítása" Click="Remove_Click"/>
