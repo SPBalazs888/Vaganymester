@@ -116,9 +116,11 @@ public partial class MainWindow : Window
         ReleaseRouteButton.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         RouteSummaryText.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         TrackSectionsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreRouteLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeLegend.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreLegend.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTurnoutPaths.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         LineExitsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
-        Track1RouteOverlay.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
-        Track2RouteOverlay.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeWestSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ArcadeEastSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ArcadeTrack1SectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;

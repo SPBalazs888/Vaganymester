@@ -20,6 +20,7 @@ public sealed class DispatchEngine : BindableBase
     public ObservableCollection<Train> Trains { get; } = new();
     public ObservableCollection<Signal> Signals { get; } = new();
     public ObservableCollection<TrackSection> TrackSections { get; } = new();
+    public ObservableCollection<Geometry> ActiveRoutePaths { get; } = new();
     public ObservableCollection<LineExit> LineExits { get; } = new();
     public ObservableCollection<Turnout> Turnouts { get; } = new();
     public ObservableCollection<Driver> Drivers { get; } = new();
@@ -182,11 +183,6 @@ public sealed class DispatchEngine : BindableBase
     public Brush Track1SectionBrush => SectionBrush("VÁGÁNY 1");
     public Brush Track2SectionBrush => SectionBrush("VÁGÁNY 2");
 
-    public Brush Track1RouteBrush => _routeTracks.Values.Contains(0)
-        ? Brushes.LimeGreen : Brushes.Transparent;
-    public Brush Track2RouteBrush => _routeTracks.Values.Contains(1)
-        ? Brushes.LimeGreen : Brushes.Transparent;
-
     private void RefreshSectionIndicators()
     {
         Raise(nameof(WestSectionLabel)); Raise(nameof(WestSectionBrush));
@@ -199,8 +195,39 @@ public sealed class DispatchEngine : BindableBase
             bool routeReserved = _routeLockedSections.Values.Any(locked => locked.Contains(section.Code));
             section.UpdateState(occupyingTrain != null, occupyingTrain?.Number, routeReserved);
         }
-        Raise(nameof(Track1RouteBrush)); Raise(nameof(Track2RouteBrush));
+        RefreshActiveRoutePaths();
     }
+
+    private void RefreshActiveRoutePaths()
+    {
+        var pathData = _routeDestinations
+            .Where(route => !_pendingRoutes.ContainsKey(route.Key) ||
+                Signals.FirstOrDefault(signal => signal.Code == route.Key)?.IsGreen == true)
+            .OrderBy(route => route.Key, StringComparer.Ordinal)
+            .Select(route => RoutePathData(route.Key, route.Value))
+            .OfType<string>()
+            .ToList();
+        string signature = string.Join("|", pathData);
+        if (signature == _activeRoutePathSignature) return;
+
+        _activeRoutePathSignature = signature;
+        ActiveRoutePaths.Clear();
+        foreach (string data in pathData)
+            ActiveRoutePaths.Add(Geometry.Parse(data));
+    }
+
+    private static string? RoutePathData(string start, string destination) => (start, destination) switch
+    {
+        ("N-BE", "V1-K") => "M 260,195 L 745,195",
+        ("N-BE", "V2-K") => "M 260,195 L 325,195 L 415,318 L 745,318",
+        ("K-BE", "V1-N") => "M 960,195 L 430,195",
+        ("K-BE", "V2-N") => "M 960,195 L 830,195 L 740,318 L 430,318",
+        ("V1-K", "KE-KI") => "M 745,195 L 1170,195",
+        ("V2-K", "KE-KI") => "M 745,318 L 740,318 L 830,195 L 1170,195",
+        ("V1-N", "NY-KI") => "M 430,195 L 28,195",
+        ("V2-N", "NY-KI") => "M 430,318 L 415,318 L 325,195 L 28,195",
+        _ => null
+    };
 
     private string _systemMessage = "Szolgálat átvéve. A jelzők megállj állásban; a menetrend rögzítve.";
     public string SystemMessage { get => _systemMessage; private set => Set(ref _systemMessage, value); }
@@ -214,6 +241,7 @@ public sealed class DispatchEngine : BindableBase
     private readonly Dictionary<string, string> _routeDestinations = new();
     private readonly Dictionary<string, int> _routeTracks = new();
     private readonly Dictionary<string, PendingRoute> _pendingRoutes = new();
+    private string? _activeRoutePathSignature;
     private readonly Dictionary<string, HashSet<string>> _routeLockedSections = new();
     private readonly Dictionary<string, Train> _routeTrains = new();
     private readonly Dictionary<Turnout, double> _turnoutMoveRemaining = new();
@@ -258,6 +286,8 @@ public sealed class DispatchEngine : BindableBase
         _pendingRoutes.Clear();
         _routeLockedSections.Clear();
         _routeTrains.Clear();
+        ActiveRoutePaths.Clear();
+        _activeRoutePathSignature = null;
         _turnoutMoveRemaining.Clear();
         RouteStartSignal = null;
         SelectedRouteDestinationCode = null;

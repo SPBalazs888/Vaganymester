@@ -50,11 +50,11 @@ public sealed class TrackSection : BindableBase
 
     public string StateText => IsOccupied
         ? IsRouteReserved ? $"FOGLALT · {TrainNumber} · LEZÁRT" : $"FOGLALT · {TrainNumber}"
-        : IsRouteReserved ? "ÚTVONAL LEZÁRVA" : "SZABAD";
+        : IsRouteReserved ? "SZABAD · ÚTVONAL LEZÁRVA" : "SZABAD";
 
     public Brush StatusBrush => IsOccupied
         ? Brushes.Salmon
-        : IsRouteReserved ? Brushes.Goldenrod : Brushes.MediumSpringGreen;
+        : Brushes.SlateGray;
 
     public TrackSection(string code, string description, double startPosition, double endPosition,
         int? track, double canvasLeft, double canvasTop)
@@ -75,3 +75,4 @@ public sealed class TrackSection : BindableBase
         IsRouteReserved = isRouteReserved;
     }
 }
+

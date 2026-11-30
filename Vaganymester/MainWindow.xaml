@@ -140,23 +140,52 @@
                                 <Path Data="M 28,195 L 1170,195" Stroke="#9FB2BE" StrokeThickness="5"/>
                                 <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#344653" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
                                 <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#9FB2BE" StrokeThickness="5"/>
-                                <!-- Aktív váltóállások kiemelése -->
-                                <Path Data="M 325,195 L 415,195" Stroke="{Binding WestTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Path Data="M 325,195 L 415,318" Stroke="{Binding WestTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Path Data="M 740,195 L 830,195" Stroke="{Binding EastTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Path Data="M 740,318 L 830,195" Stroke="{Binding EastTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Path x:Name="Track1RouteOverlay" Data="M 28,195 L 1170,195" Stroke="{Binding Track1RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
-                                <Path x:Name="Track2RouteOverlay" Data="M 28,195 L 325,195 L 415,318 L 740,318 L 830,195 L 1170,195" Stroke="{Binding Track2RouteBrush}" StrokeThickness="4" IsHitTestVisible="False"/>
+                                <!-- Arcade mód: az állított váltóág zöld kiemelése. -->
+                                <Canvas x:Name="ArcadeTurnoutPaths">
+                                    <Path Data="M 325,195 L 415,195" Stroke="{Binding WestTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Path Data="M 325,195 L 415,318" Stroke="{Binding WestTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Path Data="M 740,195 L 830,195" Stroke="{Binding EastTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Path Data="M 740,318 L 830,195" Stroke="{Binding EastTurnout.BranchBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                </Canvas>
                                 <Ellipse Canvas.Left="318" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
                                 <Ellipse Canvas.Left="823" Canvas.Top="188" Width="14" Height="14" Fill="#EEF8FD"/>
-                                <TextBlock Canvas.Left="30" Canvas.Top="295" Text="JELMAGYARÁZAT" Foreground="#8AA6B7" FontSize="11"/>
-                                <Ellipse Canvas.Left="30" Canvas.Top="318" Width="11" Height="11" Fill="LimeGreen"/>
-                                <TextBlock Canvas.Left="48" Canvas.Top="314" Text="szabad" Foreground="#A6C3D4"/>
-                                <Ellipse Canvas.Left="121" Canvas.Top="318" Width="11" Height="11" Fill="OrangeRed"/>
-                                <TextBlock Canvas.Left="140" Canvas.Top="314" Text="megállj" Foreground="#A6C3D4"/>
-                                <Rectangle Canvas.Left="235" Canvas.Top="317" Width="26" Height="7" Fill="#48DFAF"/>
-                                <TextBlock Canvas.Left="270" Canvas.Top="314" Text="aktív váltóút" Foreground="#A6C3D4"/>
+                                <Canvas x:Name="ArcadeLegend">
+                                    <TextBlock Canvas.Left="30" Canvas.Top="295" Text="JELMAGYARÁZAT" Foreground="#8AA6B7" FontSize="11"/>
+                                    <Ellipse Canvas.Left="30" Canvas.Top="318" Width="11" Height="11" Fill="LimeGreen"/>
+                                    <TextBlock Canvas.Left="48" Canvas.Top="314" Text="szabad" Foreground="#A6C3D4"/>
+                                    <Ellipse Canvas.Left="121" Canvas.Top="318" Width="11" Height="11" Fill="OrangeRed"/>
+                                    <TextBlock Canvas.Left="140" Canvas.Top="314" Text="megállj" Foreground="#A6C3D4"/>
+                                    <Rectangle Canvas.Left="235" Canvas.Top="317" Width="26" Height="7" Fill="#48DFAF"/>
+                                    <TextBlock Canvas.Left="270" Canvas.Top="314" Text="aktív váltóút" Foreground="#A6C3D4"/>
+                                </Canvas>
+                                <Canvas x:Name="HardcoreLegend" Visibility="Collapsed">
+                                    <TextBlock Canvas.Left="30" Canvas.Top="291" Text="ÁLLAPOTOK" Foreground="#8AA6B7" FontSize="11"/>
+                                    <Rectangle Canvas.Left="30" Canvas.Top="316" Width="20" Height="6" Fill="#74838D"/>
+                                    <TextBlock Canvas.Left="56" Canvas.Top="310" Text="szabad szakasz" Foreground="#A6C3D4" FontSize="10"/>
+                                    <Rectangle Canvas.Left="151" Canvas.Top="316" Width="20" Height="6" Fill="Salmon"/>
+                                    <TextBlock Canvas.Left="177" Canvas.Top="310" Text="foglalt szakasz" Foreground="#A6C3D4" FontSize="10"/>
+                                    <Rectangle Canvas.Left="30" Canvas.Top="339" Width="22" Height="6" Fill="#48DFAF"/>
+                                    <TextBlock Canvas.Left="58" Canvas.Top="333" Text="beállított vágányút" Foreground="#A6C3D4" FontSize="10"/>
+                                    <Ellipse Canvas.Left="188" Canvas.Top="336" Width="11" Height="11" Fill="LimeGreen"/>
+                                    <TextBlock Canvas.Left="204" Canvas.Top="333" Text="szabad jelző" Foreground="#A6C3D4" FontSize="10"/>
+                                    <Ellipse Canvas.Left="287" Canvas.Top="336" Width="11" Height="11" Fill="OrangeRed"/>
+                                    <TextBlock Canvas.Left="303" Canvas.Top="333" Text="megállj jelző" Foreground="#A6C3D4" FontSize="10"/>
+                                </Canvas>
                             </Canvas>
+
+                            <ItemsControl x:Name="HardcoreRouteLayer" ItemsSource="{Binding ActiveRoutePaths}" Width="1200" Height="370"
+                                          IsHitTestVisible="False" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Path Data="{Binding}" Width="1200" Height="370" Stretch="None"
+                                              Stroke="#48DFAF" StrokeThickness="5" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" IsHitTestVisible="False"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
                             <ItemsControl x:Name="TrackSectionsLayer" ItemsSource="{Binding TrackSections}" Width="1200" Height="370" IsHitTestVisible="False">
                                 <ItemsControl.ItemsPanel>
