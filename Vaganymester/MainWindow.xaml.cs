@@ -142,6 +142,12 @@ public partial class MainWindow : Window
         foreach (var window in _detailsWindows.Values.ToList()) window.Close();
         Engine.Reset();
     }
+
+    private void HardcoreMode_Checked(object sender, RoutedEventArgs e)
+    {
+        Engine.SafetyEnabled = false;
+    }
+
     private void Step_Click(object sender, RoutedEventArgs e)
     {
         Engine.IsRunning = false;
