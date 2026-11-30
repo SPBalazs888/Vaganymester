@@ -13,6 +13,12 @@ public sealed class DispatchEngine : BindableBase
     private const double WestPoint = 325;
     private const double EastPoint = 830;
 
+    private readonly StationMap _map;
+
+    public string StationLabel => UiLanguage.Text($"{_map.Name} állomás", $"{_map.Name} station").ToUpperInvariant();
+    public string StationSubtitle => $"{StationLabel}   /   " +
+        UiLanguage.Text("OKTATÁSI FORGALOMIRÁNYÍTÓ SZIMULÁTOR", "RAILWAY DISPATCH TRAINING SIMULATOR");
+
     public ObservableCollection<Train> Trains { get; } = new();
     public ObservableCollection<Signal> Signals { get; } = new();
     public ObservableCollection<Turnout> Turnouts { get; } = new();
@@ -135,7 +141,13 @@ public sealed class DispatchEngine : BindableBase
         Raise(nameof(WaitingSummary));
     }
 
-    public DispatchEngine() => Reset();
+    public DispatchEngine() : this(StationMap.Korospatak) { }
+
+    public DispatchEngine(StationMap map)
+    {
+        _map = map;
+        Reset();
+    }
 
     public void Reset()
     {
@@ -179,16 +191,12 @@ public sealed class DispatchEngine : BindableBase
         SelectedSignal = Signals[0];
         SelectedTurnout = WestTurnout;
 
-        AddPlan("S 2412", 2, +1, TrainType.Szemely, "Tiszaváros", 0);
-        AddPlan("IC 502", 11, -1, TrainType.InterCity, "Hegyeshalom", 1);
-        AddPlan("G 921", 27, +1, TrainType.Teher, UiLanguage.Text("Rendezőpályaudvar", "Marshalling yard"), 2);
-        AddPlan("S 2420", 38, -1, TrainType.Szemely, "Berekfalva", 3);
-        AddPlan("IC 506", 52, +1, TrainType.InterCity, "Tiszaváros", 4);
-        AddPlan("S 2431", 68, -1, TrainType.Szemely, "Hegyeshalom", 5);
-        AddPlan("G 935", 81, -1, TrainType.Teher, "Berekfalva", 6);
-        AddPlan("IC 511", 98, +1, TrainType.InterCity, "Tiszaváros", 7);
-        AddPlan("S 2440", 116, +1, TrainType.Szemely, "Tiszaváros", 0);
-        AddPlan("S 2445", 136, -1, TrainType.Szemely, "Hegyeshalom", 1);
+        foreach (var arrival in _map.Timetable)
+        {
+            string destination = UiLanguage.Text(arrival.Destination, arrival.EnglishDestination ?? arrival.Destination);
+            Timetable.Add(new ScheduleItem(arrival.Number, arrival.DueSecond, arrival.Direction,
+                arrival.Type, destination, Drivers[arrival.DriverIndex]));
+        }
         Raise(nameof(ActiveCount));
         RefreshWaitingIndicators();
         Raise(nameof(ClockText));
@@ -196,9 +204,6 @@ public sealed class DispatchEngine : BindableBase
         UpdateTurnoutLocks();
         RefreshSectionIndicators();
     }
-
-    private void AddPlan(string number, int due, int direction, TrainType type, string destination, int driver)
-        => Timetable.Add(new ScheduleItem(number, due, direction, type, destination, Drivers[driver]));
 
     public void Tick(double realSeconds)
     {

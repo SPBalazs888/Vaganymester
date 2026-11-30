@@ -9,15 +9,15 @@ public partial class App : Application
         base.OnStartup(e);
         UiLanguage.Load();
 
-        var selector = new GameModeDialog(isHardcore: false, chooseLanguage: true);
-        if (selector.ShowDialog() != true)
+        var selector = new GameModeDialog(isHardcore: false, isStartup: true);
+        if (selector.ShowDialog() != true || selector.SelectedMap is not { } map)
         {
             Shutdown();
             return;
         }
 
         UiLanguage.Save();
-        MainWindow = new MainWindow(selector.IsHardcore);
+        MainWindow = new MainWindow(selector.IsHardcore, map);
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
     }

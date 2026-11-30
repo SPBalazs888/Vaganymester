@@ -22,7 +22,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock FontSize="29" FontWeight="Bold" Text="VÁGÁNYMESTER"/>
-                <TextBlock Foreground="#91ADBC" FontSize="12" Text="{local:Localized Hungarian='KŐRÖSPATAK ÁLLOMÁS   /   OKTATÁSI FORGALOMIRÁNYÍTÓ SZIMULÁTOR', English='KŐRÖSPATAK STATION   /   RAILWAY DISPATCH TRAINING SIMULATOR'}"/>
+                <TextBlock Foreground="#91ADBC" FontSize="12" Text="{Binding StationSubtitle}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="{local:Localized Hungarian='Idő: ', English='Time: '}" Foreground="#9FB8C7" VerticalAlignment="Center" Margin="0,0,4,0"/>
@@ -105,7 +105,7 @@
                                 <Line X1="25" Y1="352" X2="1174" Y2="352" Stroke="#213444" StrokeThickness="1" StrokeDashArray="5,6"/>
                                 <TextBlock Canvas.Left="35" Canvas.Top="10" Text="{local:Localized Hungarian='NYUGATI VONAL', English='WEST LINE'}" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
                                 <TextBlock Canvas.Left="1025" Canvas.Top="10" Text="{local:Localized Hungarian='KELETI VONAL', English='EAST LINE'}" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
-                                <TextBlock Canvas.Left="488" Canvas.Top="14" Text="{local:Localized Hungarian='KŐRÖSPATAK ÁLLOMÁS', English='KŐRÖSPATAK STATION'}" FontSize="18" FontWeight="Bold" Foreground="#C9E1EF"/>
+                                <TextBlock Canvas.Left="488" Canvas.Top="14" Text="{Binding StationLabel}" FontSize="18" FontWeight="Bold" Foreground="#C9E1EF"/>
                                 <TextBlock Canvas.Left="38" Canvas.Top="92" Text="{Binding WestSectionLabel}" Foreground="{Binding WestSectionBrush}" FontSize="12" FontWeight="Bold"/>
                                 <TextBlock Canvas.Left="1013" Canvas.Top="92" Text="{Binding EastSectionLabel}" Foreground="{Binding EastSectionBrush}" FontSize="12" FontWeight="Bold"/>
                                 <TextBlock Canvas.Left="509" Canvas.Top="111" Text="{Binding Track1SectionLabel}" Foreground="{Binding Track1SectionBrush}" FontSize="12" FontWeight="Bold"/>
