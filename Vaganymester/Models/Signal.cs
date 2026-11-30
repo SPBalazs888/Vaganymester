@@ -91,7 +91,7 @@ public sealed class Signal : BindableBase
     public Geometry HardcoreSymbolGeometry => Direction > 0 ? RightwardSignalArrow : LeftwardSignalArrow;
     public Brush HardcoreAspectBrush => IsGreen ? Brushes.LimeGreen : Brushes.SlateGray;
     public double HardcoreCanvasLeft => CanvasLeft - 17;
-    public double HardcoreCanvasTop => CanvasTop + 37;
+    public double HardcoreCanvasTop => CanvasTop + 31;
 
     public Signal(string code, string description, double position, int direction,
         int track, double canvasLeft, double canvasTop)

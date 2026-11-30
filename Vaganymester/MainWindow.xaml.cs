@@ -117,6 +117,7 @@ public partial class MainWindow : Window
         RouteSummaryText.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         TrackSectionsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         HardcoreRouteLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreSignalGaps.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeSignalsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreSignalsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeLegend.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;

@@ -187,6 +187,16 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
+                            <Canvas x:Name="HardcoreSignalGaps" Width="1200" Height="370"
+                                    IsHitTestVisible="False" Visibility="Collapsed">
+                                <Rectangle Canvas.Left="246" Canvas.Top="181" Width="28" Height="28" Fill="#000000"/>
+                                <Rectangle Canvas.Left="416" Canvas.Top="181" Width="28" Height="28" Fill="#000000"/>
+                                <Rectangle Canvas.Left="731" Canvas.Top="181" Width="28" Height="28" Fill="#000000"/>
+                                <Rectangle Canvas.Left="946" Canvas.Top="181" Width="28" Height="28" Fill="#000000"/>
+                                <Rectangle Canvas.Left="416" Canvas.Top="304" Width="28" Height="28" Fill="#000000"/>
+                                <Rectangle Canvas.Left="731" Canvas.Top="304" Width="28" Height="28" Fill="#000000"/>
+                            </Canvas>
+
                             <ItemsControl x:Name="TrackSectionsLayer" ItemsSource="{Binding TrackSections}" Width="1200" Height="370" IsHitTestVisible="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
