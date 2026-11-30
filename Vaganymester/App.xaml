@@ -135,8 +135,8 @@
             <Setter Property="CaretBrush" Value="{StaticResource Ink}"/>
         </Style>
         <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#E8F2F8"/>
-            <Setter Property="Foreground" Value="#12283A"/>
+            <Setter Property="Background" Value="#173042"/>
+            <Setter Property="Foreground" Value="#F0F6FC"/>
             <Setter Property="BorderBrush" Value="#50758C"/>
         </Style>
         <Style TargetType="ComboBoxItem">
