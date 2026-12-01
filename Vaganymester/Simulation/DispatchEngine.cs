@@ -750,8 +750,9 @@ public sealed class DispatchEngine : BindableBase
         UpdateTurnoutLocks();
         if (routePlan.Turnout is { } turnout && (turnout.IsLocked || turnout.IsMoving))
         {
-            SystemMessage = $"{turnout.Code}: a váltókörzet lezárt, foglalt vagy éppen állítás alatt van.";
-            Log($"{start.Code} → {destinationCode}: vágányút elutasítva, {turnout.Code} nem állítható.", "warning");
+            string blockReason = TurnoutBlockReason(turnout);
+            SystemMessage = $"{start.Code} → {destinationCode}: vágányút elutasítva. {blockReason}";
+            Log($"{start.Code} → {destinationCode}: vágányút elutasítva. {blockReason}", "warning");
             return false;
         }
 
@@ -825,9 +826,31 @@ public sealed class DispatchEngine : BindableBase
     {
         foreach (var (code, route) in _pendingRoutes.ToList())
         {
-            if (route.Turnout is { } point && (point.IsMoving || point.Track != route.TargetTrack)) continue;
-            if (IsBusy(route.Section) ||
-                (route.RequiresClearTrack && IsBusy(route.Track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2"))) continue;
+            if (route.Turnout is { } point)
+            {
+                string turnoutSection = GetTurnoutSectionCode(point);
+                if (point.IsMoving)
+                {
+                    SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {turnoutSection} foglalt: a váltó állítás alatt van.";
+                    continue;
+                }
+                if (point.Track != route.TargetTrack)
+                {
+                    SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {turnoutSection}: a váltó még nem igazolta a kért állást.";
+                    continue;
+                }
+            }
+            if (IsBusy(route.Section))
+            {
+                SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {route.Section} foglalt.";
+                continue;
+            }
+            string destinationTrack = route.Track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2";
+            if (route.RequiresClearTrack && IsBusy(destinationTrack))
+            {
+                SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {destinationTrack} foglalt.";
+                continue;
+            }
             if (!CanClearSignal(route.Start, out string reason))
             {
                 if (!string.IsNullOrEmpty(reason)) SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {reason}";
@@ -911,7 +934,9 @@ public sealed class DispatchEngine : BindableBase
             Turnout point = signal.Direction > 0 ? EastTurnout : WestTurnout;
             if (point.Track != signal.Track)
             {
-                reason = $"{point.Code} váltó nem a {signal.Track + 1}. vágányra áll.";
+                reason = SafetyEnabled
+                    ? $"{point.Code} váltó nem a {signal.Track + 1}. vágányra áll."
+                    : $"{GetTurnoutSectionCode(point)}: {point.Code} váltó nem a {signal.Track + 1}. vágányra áll.";
                 return false;
             }
         }
@@ -929,7 +954,7 @@ public sealed class DispatchEngine : BindableBase
         {
             reason = SafetyEnabled
                 ? "Másik szabad jelző ugyanarra a szakaszra vezet."
-                : "Másik menet vágányútja már le van zárva erre a szakaszra.";
+                : $"{destination}: másik menet vágányútja már le van zárva erre a szakaszra.";
             return false;
         }
         reason = "";
@@ -1008,6 +1033,27 @@ public sealed class DispatchEngine : BindableBase
         double min = Math.Min(train.X, tail);
         double max = Math.Max(train.X, tail);
         return min < section.EndPosition && max > section.StartPosition;
+    }
+
+    private string GetTurnoutSectionCode(Turnout turnout) =>
+        ReferenceEquals(turnout, WestTurnout) ? "S1" : "S6";
+
+    private bool IsTrackSectionOccupied(string sectionCode)
+    {
+        TrackSection? section = TrackSections.FirstOrDefault(item => item.Code == sectionCode);
+        return section != null && Trains.Any(train => Occupies(train, section));
+    }
+
+    private string TurnoutBlockReason(Turnout turnout)
+    {
+        string sectionCode = GetTurnoutSectionCode(turnout);
+        if (turnout.IsMoving)
+            return $"{sectionCode} foglalt: a {turnout.Code} váltó állítás alatt van.";
+        if (_routeLockedSections.Values.Any(locked => locked.Contains(sectionCode)))
+            return $"{sectionCode} lezárt: egy beállított vágányút tartja lezárva.";
+        if (IsTrackSectionOccupied(sectionCode))
+            return $"{sectionCode} foglalt: a vonat teljes hossza még érinti a váltókörzetet.";
+        return $"{sectionCode}: a {turnout.Code} váltó védelmi retesze aktív.";
     }
 
     private void UpdateActiveRouteProgress()
@@ -1093,8 +1139,9 @@ public sealed class DispatchEngine : BindableBase
 
         if (point.IsLocked || point.IsMoving)
         {
-            Log($"{point.Code} váltó állítása tiltva: lezárt vágányút, foglaltság vagy folyamatban lévő állítás!", "warning");
-            SystemMessage = $"{point.Code}: a váltó lezárt, foglalt vagy még állítás alatt van.";
+            string blockReason = TurnoutBlockReason(point);
+            Log($"{point.Code} váltó állítása tiltva: {blockReason}", "warning");
+            SystemMessage = $"{point.Code}: állítás elutasítva. {blockReason}";
             return;
         }
         if (!point.BeginMovement(1 - point.Track)) return;
@@ -1123,12 +1170,10 @@ public sealed class DispatchEngine : BindableBase
         // így a forgalmista ekkor is be tudja állítani a megfelelő kijárati vágányutat.
         WestTurnout.IsLocked = WestTurnout.IsMoving ||
             _routeLockedSections.Values.Any(locked => locked.Contains("S1"))
-            || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
-                (t.Direction > 0 ? t.X > 260 && t.X < 510 : t.X > 245 && t.X < 430));
+            || IsTrackSectionOccupied("S1");
         EastTurnout.IsLocked = EastTurnout.IsMoving ||
             _routeLockedSections.Values.Any(locked => locked.Contains("S6"))
-            || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
-                (t.Direction < 0 ? t.X > 665 && t.X < 960 : t.X > 745 && t.X < 910));
+            || IsTrackSectionOccupied("S6");
     }
 
     public void StopSelected()
