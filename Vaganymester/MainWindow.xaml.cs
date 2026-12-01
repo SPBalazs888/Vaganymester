@@ -461,11 +461,46 @@ public partial class MainWindow : Window
         AdvanceSimulation(Engine.Step);
     }
 
+    private void TrackMapCanvas_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Engine.SafetyEnabled || IsInsideButton(e.OriginalSource as DependencyObject)) return;
+        ClearHardcoreMapSelection();
+    }
+
+    private static bool IsInsideButton(DependencyObject? source)
+    {
+        while (source != null)
+        {
+            if (source is Button) return true;
+            source = source is Visual
+                ? VisualTreeHelper.GetParent(source)
+                : source is FrameworkContentElement content ? content.Parent : null;
+        }
+        return false;
+    }
+
+    private void ClearHardcoreMapSelection()
+    {
+        if (Engine.SafetyEnabled) return;
+
+        if (Engine.RouteStartSignal != null || Engine.SelectedRouteDestinationCode != null || Engine.IsRouteCommandArmed)
+            Engine.CancelSelectedRouteCommand();
+
+        Engine.SelectedSignal = null;
+        Engine.SelectedTurnout = null;
+        foreach (Signal signal in Engine.Signals) signal.IsSelectedOnMap = false;
+        foreach (Turnout turnout in Engine.Turnouts) turnout.IsSelectedOnMap = false;
+    }
+
     private void Signal_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: Signal signal }) return;
         if (Engine.SafetyEnabled) Engine.SelectedSignal = signal;
-        else Engine.SelectSignalOnMap(signal);
+        else
+        {
+            Engine.SelectedTurnout = null;
+            Engine.SelectSignalOnMap(signal);
+        }
         signal.IsSelectedOnMap = true;
     }
 
@@ -559,6 +594,7 @@ public partial class MainWindow : Window
     private void Turnout_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: Turnout turnout } button) return;
+        if (!Engine.SafetyEnabled) ClearHardcoreMapSelection();
         Engine.SelectedTurnout = turnout;
         turnout.IsSelectedOnMap = true;
         if (Engine.SafetyEnabled)
@@ -580,6 +616,7 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: Train train })
         {
+            if (!Engine.SafetyEnabled) ClearHardcoreMapSelection();
             Engine.SelectedTrain = train;
             if (Engine.SafetyEnabled) ShowTrainDetails(train);
         }
