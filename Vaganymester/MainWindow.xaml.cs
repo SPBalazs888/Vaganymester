@@ -130,10 +130,10 @@ public partial class MainWindow : Window
         LineExitsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTurnoutsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTurnoutsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
-        ArcadeWestSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
-        ArcadeEastSectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
-        ArcadeTrack1SectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
-        ArcadeTrack2SectionLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeWestSectionLabel.Visibility = Visibility.Collapsed;
+        ArcadeEastSectionLabel.Visibility = Visibility.Collapsed;
+        ArcadeTrack1SectionLabel.Visibility = Visibility.Collapsed;
+        ArcadeTrack2SectionLabel.Visibility = Visibility.Collapsed;
         ArcadeTrack1Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTrack1Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTrack2Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
