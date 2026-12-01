@@ -1571,7 +1571,10 @@ public sealed class DispatchEngine : BindableBase
             signal.IsGreen = false; // automatikus visszaállás a vonat elhaladása után
         }
         train.PendingSection = DestinationFor(signal);
-        if (!violated && _routeReservations.ContainsKey(signal.Code))
+        bool enteredWithdrawnEntryRoute = !SafetyEnabled && violated &&
+            _routeWithdrawalReasons.ContainsKey(signal.Code) &&
+            (signal.Code is "N-BE" or "K-BE");
+        if ((!violated || enteredWithdrawnEntryRoute) && _routeReservations.ContainsKey(signal.Code))
         {
             _routeTrains[signal.Code] = train;
             _pendingRoutes.Remove(signal.Code);
