@@ -115,7 +115,6 @@ public partial class MainWindow : Window
         ArcadeSignalGreenButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ReleaseRouteButton.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         RouteSummaryText.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
-        TrackSectionsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         HardcoreRouteLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTrackRails.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTrackRails.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;

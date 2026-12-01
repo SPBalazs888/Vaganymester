@@ -216,7 +216,7 @@
                                 <Rectangle Canvas.Left="731" Canvas.Top="304" Width="28" Height="28" Fill="#000000"/>
                             </Canvas>
 
-                            <ItemsControl x:Name="TrackSectionsLayer" ItemsSource="{Binding TrackSections}" Width="1200" Height="370" IsHitTestVisible="False">
+                            <ItemsControl x:Name="TrackSectionsLayer" ItemsSource="{Binding TrackSections}" Width="1200" Height="370" IsHitTestVisible="False" Visibility="Collapsed">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
