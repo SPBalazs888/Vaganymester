@@ -143,11 +143,25 @@
                                     <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#9FB2BE" StrokeThickness="5"/>
                                 </Canvas>
                                 <Canvas x:Name="HardcoreTrackRails" Visibility="Collapsed">
-                                    <Path Data="M 28,195 L 1170,195" Stroke="#383838" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
-                                    <Path Data="M 28,195 L 1170,195" Stroke="#686868" StrokeThickness="5"/>
-                                    <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#383838" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
-                                    <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#686868" StrokeThickness="5"/>
+                                    <Path Data="M 28,195 L 303,195 M 347,195 L 808,195 M 852,195 L 1170,195 M 415,318 L 740,318"
+                                          Stroke="#383838" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
+                                    <Path Data="M 28,195 L 303,195 M 347,195 L 808,195 M 852,195 L 1170,195 M 415,318 L 740,318"
+                                          Stroke="#686868" StrokeThickness="5"/>
                                 </Canvas>
+                                <ItemsControl x:Name="HardcoreTurnoutConnectionsLayer" ItemsSource="{Binding Turnouts}"
+                                              Width="1200" Height="370" Visibility="Collapsed" IsHitTestVisible="False">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Width="1200" Height="370" IsHitTestVisible="False">
+                                                <Path Data="{Binding HardcoreConnectionGeometry}" Stroke="#383838"
+                                                      StrokeThickness="15" StrokeDashArray="1.1,0.9" IsHitTestVisible="False"/>
+                                                <Path Data="{Binding HardcoreConnectionGeometry}" Stroke="#686868"
+                                                      StrokeThickness="5" IsHitTestVisible="False"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <!-- Arcade mód: az állított váltóág zöld kiemelése. -->
                                 <Canvas x:Name="ArcadeTurnoutPaths">
                                     <Path Data="M 325,195 L 415,195" Stroke="{Binding WestTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -363,10 +377,6 @@
                                             <Canvas Width="44" Height="34">
                                                 <TextBlock Canvas.Left="1" Canvas.Top="0" Text="{Binding Code}"
                                                            FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#D6C500"/>
-                                                <Path Data="{Binding HardcoreSwitchGeometry}" Stroke="#686868" StrokeThickness="2"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
-                                                <Path Data="{Binding HardcoreBladePath}" Stroke="#8A8A8A" StrokeThickness="3"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
                                             </Canvas>
                                         </Button>
                                     </DataTemplate>

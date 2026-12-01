@@ -19,7 +19,7 @@ public sealed class Turnout : BindableBase
             Raise(nameof(RouteText));
             Raise(nameof(HardcoreRouteText));
             Raise(nameof(StateText));
-            Raise(nameof(HardcoreBladePath));
+            Raise(nameof(HardcoreConnectionGeometry));
             Raise(nameof(StraightBrush));
             Raise(nameof(BranchBrush));
         }
@@ -76,15 +76,12 @@ public sealed class Turnout : BindableBase
         : HardcoreRouteText;
     public double HardcoreCanvasLeft => Code == "W1" ? 303 : 808;
     public double HardcoreCanvasTop => 174;
-    public Geometry HardcoreSwitchGeometry => Code == "W1"
-        ? Geometry.Parse("M 0,20 L 44,20 M 22,20 L 36,32")
-        : Geometry.Parse("M 0,20 L 44,20 M 22,20 L 8,32");
-    public Geometry HardcoreBladePath => (Code, Track) switch
+    public Geometry HardcoreConnectionGeometry => (Code, Track) switch
     {
-        ("W1", 0) => Geometry.Parse("M 22,20 L 31,20"),
-        ("W1", _) => Geometry.Parse("M 22,20 L 29,26"),
-        ("W2", 0) => Geometry.Parse("M 22,20 L 13,20"),
-        _ => Geometry.Parse("M 22,20 L 15,26")
+        ("W1", 0) => Geometry.Parse("M 303,195 L 347,195"),
+        ("W1", _) => Geometry.Parse("M 303,195 L 325,195 L 415,318"),
+        ("W2", 0) => Geometry.Parse("M 808,195 L 852,195"),
+        _ => Geometry.Parse("M 852,195 L 830,195 L 740,318")
     };
     public string LockText => IsLocked ? "LEZÁRVA" : "ÁLLÍTHATÓ";
     public string HardcoreLockText => IsMoving ? "ÁLLÍTÁS ALATT" : IsLocked ? "VÁGÁNYÚTBAN LEZÁRVA" : "ÁLLÍTHATÓ";
