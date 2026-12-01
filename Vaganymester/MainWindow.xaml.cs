@@ -461,7 +461,7 @@ public partial class MainWindow : Window
         AdvanceSimulation(Engine.Step);
     }
 
-    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    private void TrackMapCanvas_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (Engine.SafetyEnabled || IsInsideButton(e.OriginalSource as DependencyObject)) return;
         ClearHardcoreMapSelection();

@@ -1,4 +1,4 @@
-<Window x:Class="Vaganymester.MainWindow" PreviewMouseDown="Window_PreviewMouseDown"
+<Window x:Class="Vaganymester.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="VÁGÁNYMESTER | Forgalmi szolgálattevő szimulátor"
@@ -111,7 +111,8 @@
 
                     <Viewbox x:Name="TrackViewbox" Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                         <Grid Width="1200" Height="370">
-                            <Canvas x:Name="TrackMapCanvas" Width="1200" Height="370" Background="#0D1922">
+                            <Canvas x:Name="TrackMapCanvas" Width="1200" Height="370" Background="#0D1922"
+                                    PreviewMouseDown="TrackMapCanvas_PreviewMouseDown">
                                 <!-- Térkép koordináták -->
                                 <Line x:Name="MapGuideLineTop" X1="25" Y1="70" X2="1174" Y2="70" Stroke="#213444" StrokeThickness="1" StrokeDashArray="5,6"/>
                                 <Line x:Name="MapGuideLineBottom" X1="25" Y1="352" X2="1174" Y2="352" Stroke="#213444" StrokeThickness="1" StrokeDashArray="5,6"/>
