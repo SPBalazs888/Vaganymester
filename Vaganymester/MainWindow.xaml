@@ -143,7 +143,7 @@
                                     <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#9FB2BE" StrokeThickness="5"/>
                                 </Canvas>
                                 <Canvas x:Name="HardcoreTrackRails" Visibility="Collapsed">
-                                    <Path Data="M 28,195 L 303,195 M 347,195 L 808,195 M 852,195 L 1170,195 M 415,318 L 740,318"
+                                    <Path Data="M 28,195 L 320,195 M 330,195 L 825,195 M 835,195 L 1170,195 M 333,206 L 415,318 M 740,318 L 822,206 M 415,318 L 740,318"
                                           Stroke="#686868" StrokeThickness="5"/>
                                 </Canvas>
                                 <ItemsControl x:Name="HardcoreTurnoutConnectionsLayer" ItemsSource="{Binding Turnouts}"
