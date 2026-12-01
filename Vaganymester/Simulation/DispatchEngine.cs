@@ -34,10 +34,30 @@ public sealed class DispatchEngine : BindableBase
     public Train? SelectedTrain { get => _selectedTrain; set => Set(ref _selectedTrain, value); }
 
     private Signal? _selectedSignal;
-    public Signal? SelectedSignal { get => _selectedSignal; set => Set(ref _selectedSignal, value); }
+    public Signal? SelectedSignal
+    {
+        get => _selectedSignal;
+        set
+        {
+            if (ReferenceEquals(_selectedSignal, value)) return;
+            if (_selectedSignal != null) _selectedSignal.IsSelectedOnMap = false;
+            if (!Set(ref _selectedSignal, value)) return;
+            if (value != null) value.IsSelectedOnMap = true;
+        }
+    }
 
     private Turnout? _selectedTurnout;
-    public Turnout? SelectedTurnout { get => _selectedTurnout; set => Set(ref _selectedTurnout, value); }
+    public Turnout? SelectedTurnout
+    {
+        get => _selectedTurnout;
+        set
+        {
+            if (ReferenceEquals(_selectedTurnout, value)) return;
+            if (_selectedTurnout != null) _selectedTurnout.IsSelectedOnMap = false;
+            if (!Set(ref _selectedTurnout, value)) return;
+            if (value != null) value.IsSelectedOnMap = true;
+        }
+    }
 
     private Signal? _routeStartSignal;
     public Signal? RouteStartSignal

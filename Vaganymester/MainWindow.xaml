@@ -286,13 +286,17 @@
                                         <Button Tag="{Binding}" Click="Signal_Click" Width="58" Height="40"
                                                 Padding="0" BorderThickness="0" Background="Transparent"
                                                 ToolTip="{Binding Description}">
-                                            <StackPanel HorizontalAlignment="Center">
-                                                <TextBlock Text="{Binding Code}" HorizontalAlignment="Center"
-                                                            FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#D6C500"/>
-                                                <Path Data="{Binding HardcoreSymbolGeometry}" HorizontalAlignment="Center"
-                                                      Width="20" Height="13" Margin="0,2,0,0"
-                                                      Fill="{Binding HardcoreAspectBrush}" Stretch="Fill"/>
-                                            </StackPanel>
+                                            <Border BorderBrush="{Binding HardcoreSelectionBorderBrush}"
+                                                    BorderThickness="{Binding HardcoreSelectionBorderThickness}"
+                                                    CornerRadius="2" Padding="2,1">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding Code}" HorizontalAlignment="Center"
+                                                               FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#D6C500"/>
+                                                    <Path Data="{Binding HardcoreSymbolGeometry}" HorizontalAlignment="Center"
+                                                          Width="20" Height="13" Margin="0,2,0,0"
+                                                          Fill="{Binding HardcoreAspectBrush}" Stretch="Fill"/>
+                                                </StackPanel>
+                                            </Border>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -369,7 +373,9 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Tag="{Binding}" Click="Turnout_Click" Width="44" Height="34"
-                                                Padding="0" Background="Transparent" BorderThickness="0"
+                                                Padding="0" Background="Transparent"
+                                                BorderBrush="{Binding HardcoreSelectionBorderBrush}"
+                                                BorderThickness="{Binding HardcoreSelectionBorderThickness}"
                                                 ToolTip="{Binding Description}">
                                             <Canvas Width="44" Height="34">
                                                 <TextBlock Canvas.Left="1" Canvas.Top="0" Text="{Binding Code}"
