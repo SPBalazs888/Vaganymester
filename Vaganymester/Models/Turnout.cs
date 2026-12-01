@@ -1,12 +1,9 @@
-using System.Windows;
 using System.Windows.Media;
 
 namespace Vaganymester.Models;
 
 public sealed class Turnout : BindableBase
 {
-    private static readonly Brush HardcoreSelectionBrush = new SolidColorBrush(Color.FromRgb(0, 199, 215));
-
     public string Code { get; }
     public string Description { get; }
     public double CanvasLeft { get; }
@@ -65,16 +62,8 @@ public sealed class Turnout : BindableBase
     public bool IsSelectedOnMap
     {
         get => _isSelectedOnMap;
-        set
-        {
-            if (!Set(ref _isSelectedOnMap, value)) return;
-            Raise(nameof(HardcoreSelectionBorderBrush));
-            Raise(nameof(HardcoreSelectionBorderThickness));
-        }
+        set => Set(ref _isSelectedOnMap, value);
     }
-
-    public Brush HardcoreSelectionBorderBrush => IsSelectedOnMap ? HardcoreSelectionBrush : Brushes.Transparent;
-    public Thickness HardcoreSelectionBorderThickness => IsSelectedOnMap ? new Thickness(1.5) : new Thickness(0);
 
     private int _targetTrack;
     public int TargetTrack

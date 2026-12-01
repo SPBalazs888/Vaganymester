@@ -7,7 +7,6 @@ public sealed class Signal : BindableBase
 {
     private static readonly Geometry RightwardSignalArrow = Geometry.Parse("M 0,0 L 9,6 L 0,12 Z M 10,0 L 19,6 L 10,12 Z");
     private static readonly Geometry LeftwardSignalArrow = Geometry.Parse("M 19,0 L 10,6 L 19,12 Z M 9,0 L 0,6 L 9,12 Z");
-    private static readonly Brush HardcoreSelectionBrush = new SolidColorBrush(Color.FromRgb(0, 199, 215));
 
     public string Code { get; }
     public string Description { get; }
@@ -102,14 +101,9 @@ public sealed class Signal : BindableBase
         get => _isSelectedOnMap;
         set
         {
-            if (!Set(ref _isSelectedOnMap, value)) return;
-            Raise(nameof(HardcoreSelectionBorderBrush));
-            Raise(nameof(HardcoreSelectionBorderThickness));
+            Set(ref _isSelectedOnMap, value);
         }
     }
-
-    public Brush HardcoreSelectionBorderBrush => IsSelectedOnMap ? HardcoreSelectionBrush : Brushes.Transparent;
-    public Thickness HardcoreSelectionBorderThickness => IsSelectedOnMap ? new Thickness(1.5) : new Thickness(0);
 
     public Signal(string code, string description, double position, int direction,
         int track, double canvasLeft, double canvasTop)

@@ -458,6 +458,7 @@ public partial class MainWindow : Window
         if (sender is not Button { Tag: Signal signal }) return;
         if (Engine.SafetyEnabled) Engine.SelectedSignal = signal;
         else Engine.SelectSignalOnMap(signal);
+        signal.IsSelectedOnMap = true;
     }
 
     private void SignalGreen_Click(object sender, RoutedEventArgs e) => Engine.SetSignal(Engine.SelectedSignal, true);
@@ -551,6 +552,7 @@ public partial class MainWindow : Window
     {
         if (sender is not Button { Tag: Turnout turnout } button) return;
         Engine.SelectedTurnout = turnout;
+        turnout.IsSelectedOnMap = true;
         if (Engine.SafetyEnabled)
         {
             Engine.ToggleTurnout(turnout);

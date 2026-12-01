@@ -286,9 +286,9 @@
                                         <Button Tag="{Binding}" Click="Signal_Click" Width="58" Height="40"
                                                 Padding="0" BorderThickness="0" Background="Transparent"
                                                 ToolTip="{Binding Description}">
-                                            <Border BorderBrush="{Binding HardcoreSelectionBorderBrush}"
-                                                    BorderThickness="{Binding HardcoreSelectionBorderThickness}"
-                                                    CornerRadius="2" Padding="2,1">
+                                            <Grid Width="34" Height="33">
+                                                <Border x:Name="HardcoreSignalSelectionFrame" BorderBrush="Transparent"
+                                                        BorderThickness="0" CornerRadius="2" IsHitTestVisible="False"/>
                                                 <StackPanel HorizontalAlignment="Center">
                                                     <TextBlock Text="{Binding Code}" HorizontalAlignment="Center"
                                                                FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#D6C500"/>
@@ -296,8 +296,14 @@
                                                           Width="20" Height="13" Margin="0,2,0,0"
                                                           Fill="{Binding HardcoreAspectBrush}" Stretch="Fill"/>
                                                 </StackPanel>
-                                            </Border>
+                                            </Grid>
                                         </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelectedOnMap}" Value="True">
+                                                <Setter TargetName="HardcoreSignalSelectionFrame" Property="BorderBrush" Value="#00C7D7"/>
+                                                <Setter TargetName="HardcoreSignalSelectionFrame" Property="BorderThickness" Value="2"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -373,15 +379,22 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Tag="{Binding}" Click="Turnout_Click" Width="44" Height="34"
-                                                Padding="0" Background="Transparent"
-                                                BorderBrush="{Binding HardcoreSelectionBorderBrush}"
-                                                BorderThickness="{Binding HardcoreSelectionBorderThickness}"
+                                                Padding="0" Background="Transparent" BorderThickness="0"
                                                 ToolTip="{Binding Description}">
                                             <Canvas Width="44" Height="34">
+                                                <Rectangle x:Name="HardcoreTurnoutSelectionFrame" Canvas.Left="1" Canvas.Top="1"
+                                                           Width="42" Height="32" Fill="Transparent" Stroke="Transparent"
+                                                           StrokeThickness="0" RadiusX="2" RadiusY="2" IsHitTestVisible="False"/>
                                                 <TextBlock Canvas.Left="1" Canvas.Top="0" Text="{Binding Code}"
                                                            FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#D6C500"/>
                                             </Canvas>
                                         </Button>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelectedOnMap}" Value="True">
+                                            <Setter TargetName="HardcoreTurnoutSelectionFrame" Property="Stroke" Value="#00C7D7"/>
+                                            <Setter TargetName="HardcoreTurnoutSelectionFrame" Property="StrokeThickness" Value="2"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
