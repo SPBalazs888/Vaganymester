@@ -729,6 +729,13 @@ public sealed class DispatchEngine : BindableBase
         }
         PendingRoute routePlan = plan!;
 
+        if (!SafetyEnabled && routePlan.RequiresClearTrack && IsBusy(routePlan.Section))
+        {
+            SystemMessage = $"{start.Code} → {destinationCode}: a fogadó {routePlan.Section} foglalt; a vágányút nem lett lefoglalva.";
+            Log($"{start.Code} → {destinationCode}: vágányút elutasítva, a fogadóvágány ({routePlan.Section}) foglalt.", "warning");
+            return false;
+        }
+
         HashSet<string> requestedSections = routePlan.RouteSections.ToHashSet(StringComparer.Ordinal);
         var conflictingRoute = _routeLockedSections.FirstOrDefault(route =>
             route.Value.Overlaps(requestedSections));
