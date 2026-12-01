@@ -109,6 +109,7 @@
                             <TextBlock Text="{Binding SelectedRouteSummary}" Foreground="#F3D568" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <Button x:Name="PrepareRouteCommandButton" Content="VONATVÁGÁNYÚT" Click="PrepareRouteCommand_Click" Style="{StaticResource AccentButton}"/>
                             <Button x:Name="SendRouteCommandButton" Content="KÜLDÉS" Click="SendRouteCommand_Click" Style="{StaticResource AccentButton}" Visibility="Collapsed"/>
+                            <Button x:Name="WithdrawRouteCommandButton" Content="VÁGÁNYÚT VISSZAVONÁSA" Click="WithdrawRouteCommand_Click" Style="{StaticResource DangerButton}" Visibility="Collapsed"/>
                             <Button Content="MÉGSE" Click="CancelRouteCommand_Click" Margin="3,2"/>
                         </StackPanel>
                         <TextBlock x:Name="PendingRouteStatusDisplay" Grid.Row="1" Grid.ColumnSpan="3"

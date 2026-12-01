@@ -557,6 +557,12 @@ public partial class MainWindow : Window
         UpdateRouteCommandArea();
     }
 
+    private void WithdrawRouteCommand_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.WithdrawSelectedRouteCommand();
+        UpdateRouteCommandArea();
+    }
+
     private void CancelRouteCommand_Click(object sender, RoutedEventArgs e)
     {
         Engine.CancelSelectedRouteCommand();
@@ -567,6 +573,7 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(DispatchEngine.HasSelectedRoute) or
             nameof(DispatchEngine.IsRouteCommandArmed) or
+            nameof(DispatchEngine.IsSelectedRouteWithdrawal) or
             nameof(DispatchEngine.RouteStartSignal) or
             nameof(DispatchEngine.SelectedRouteDestinationCode) or
             nameof(DispatchEngine.PendingRouteStatusText))
@@ -583,8 +590,10 @@ public partial class MainWindow : Window
         PendingRouteStatusDisplay.Visibility = hardcore && !string.IsNullOrWhiteSpace(Engine.PendingRouteStatusText)
             ? Visibility.Visible
             : Visibility.Collapsed;
-        PrepareRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Collapsed : Visibility.Visible;
-        SendRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Visible : Visibility.Collapsed;
+        bool withdrawing = hardcore && Engine.IsSelectedRouteWithdrawal;
+        WithdrawRouteCommandButton.Visibility = withdrawing ? Visibility.Visible : Visibility.Collapsed;
+        PrepareRouteCommandButton.Visibility = !withdrawing && !Engine.IsRouteCommandArmed ? Visibility.Visible : Visibility.Collapsed;
+        SendRouteCommandButton.Visibility = !withdrawing && Engine.IsRouteCommandArmed ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SignalRed_Click(object sender, RoutedEventArgs e)
