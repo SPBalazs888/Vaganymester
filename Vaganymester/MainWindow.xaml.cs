@@ -117,6 +117,8 @@ public partial class MainWindow : Window
         RouteSummaryText.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         TrackSectionsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         HardcoreRouteLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTrackRails.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrackRails.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         HardcoreSignalGaps.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeSignalsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreSignalsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
@@ -136,6 +138,7 @@ public partial class MainWindow : Window
         HardcoreTrack1Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTrack2Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTrack2Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ApplyHardcoreMapPalette(hardcore);
         foreach (Turnout turnout in Engine.Turnouts) turnout.IsHardcoreDisplay = hardcore;
         ArcadeTrainsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTrainsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
@@ -269,6 +272,27 @@ public partial class MainWindow : Window
         rows[2].Height = hardcore ? new GridLength(0) : GridLength.Auto;
         rows[3].Height = hardcore ? new GridLength(0) : GridLength.Auto;
     }
+
+    private void ApplyHardcoreMapPalette(bool hardcore)
+    {
+        TrackMapCanvas.Background = PaletteBrush(hardcore ? "#000000" : "#0D1922");
+        MapGuideLineTop.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        MapGuideLineBottom.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+
+        WestLineHeading.Foreground = PaletteBrush(hardcore ? "#858585" : "#7999AB");
+        EastLineHeading.Foreground = PaletteBrush(hardcore ? "#858585" : "#7999AB");
+        StationHeading.Foreground = PaletteBrush(hardcore ? "#8A8A8A" : "#C9E1EF");
+        WestRouteName.Foreground = PaletteBrush(hardcore ? "#777777" : "#7894A5");
+        EastRouteName.Foreground = PaletteBrush(hardcore ? "#777777" : "#7894A5");
+        Platform1.Fill = PaletteBrush(hardcore ? "#3D3D3D" : "#415667");
+        Platform2.Fill = PaletteBrush(hardcore ? "#3D3D3D" : "#415667");
+        Platform1Label.Foreground = PaletteBrush(hardcore ? "#858585" : "#AEC7D8");
+        Platform2Label.Foreground = PaletteBrush(hardcore ? "#858585" : "#AEC7D8");
+        MapHint.Foreground = PaletteBrush(hardcore ? "#888888" : "#85A3B6");
+    }
+
+    private static Brush PaletteBrush(string color) =>
+        (Brush)new BrushConverter().ConvertFromString(color)!;
 
     private void ThemeWindow()
     {

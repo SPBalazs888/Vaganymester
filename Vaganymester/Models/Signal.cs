@@ -89,7 +89,9 @@ public sealed class Signal : BindableBase
     public string AspectText => string.IsNullOrEmpty(RouteRole) ? Aspect : $"{Aspect}  ·  {RouteRole}";
     public Brush LampBrush => IsGreen ? Brushes.LimeGreen : Brushes.OrangeRed;
     public Geometry HardcoreSymbolGeometry => Direction > 0 ? RightwardSignalArrow : LeftwardSignalArrow;
-    public Brush HardcoreAspectBrush => IsGreen ? Brushes.LimeGreen : Brushes.SlateGray;
+    public Brush HardcoreAspectBrush => IsGreen
+        ? Brushes.LimeGreen
+        : new SolidColorBrush(Color.FromRgb(104, 104, 104));
     public double HardcoreCanvasLeft => CanvasLeft - 17;
     public double HardcoreCanvasTop => CanvasTop + 31;
 

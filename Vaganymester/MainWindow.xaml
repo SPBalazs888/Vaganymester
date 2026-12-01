@@ -111,35 +111,43 @@
 
                     <Viewbox x:Name="TrackViewbox" Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                         <Grid Width="1200" Height="370">
-                            <Canvas Width="1200" Height="370" Background="#0D1922">
+                            <Canvas x:Name="TrackMapCanvas" Width="1200" Height="370" Background="#0D1922">
                                 <!-- Térkép koordináták -->
-                                <Line X1="25" Y1="70" X2="1174" Y2="70" Stroke="#213444" StrokeThickness="1" StrokeDashArray="5,6"/>
-                                <Line X1="25" Y1="352" X2="1174" Y2="352" Stroke="#213444" StrokeThickness="1" StrokeDashArray="5,6"/>
-                                <TextBlock Canvas.Left="35" Canvas.Top="10" Text="NYUGATI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
-                                <TextBlock Canvas.Left="1025" Canvas.Top="10" Text="KELETI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
-                                <TextBlock Canvas.Left="488" Canvas.Top="14" Text="KŐRÖSPATAK ÁLLOMÁS" FontSize="18" FontWeight="Bold" Foreground="#C9E1EF"/>
+                                <Line x:Name="MapGuideLineTop" X1="25" Y1="70" X2="1174" Y2="70" Stroke="#213444" StrokeThickness="1" StrokeDashArray="5,6"/>
+                                <Line x:Name="MapGuideLineBottom" X1="25" Y1="352" X2="1174" Y2="352" Stroke="#213444" StrokeThickness="1" StrokeDashArray="5,6"/>
+                                <TextBlock x:Name="WestLineHeading" Canvas.Left="35" Canvas.Top="10" Text="NYUGATI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
+                                <TextBlock x:Name="EastLineHeading" Canvas.Left="1025" Canvas.Top="10" Text="KELETI VONAL" FontSize="17" FontWeight="Bold" Foreground="#7999AB"/>
+                                <TextBlock x:Name="StationHeading" Canvas.Left="488" Canvas.Top="14" Text="KŐRÖSPATAK ÁLLOMÁS" FontSize="18" FontWeight="Bold" Foreground="#C9E1EF"/>
                                 <TextBlock x:Name="ArcadeWestSectionLabel" Canvas.Left="38" Canvas.Top="92" Text="{Binding WestSectionLabel}" Foreground="{Binding WestSectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
                                 <TextBlock x:Name="ArcadeEastSectionLabel" Canvas.Left="1013" Canvas.Top="92" Text="{Binding EastSectionLabel}" Foreground="{Binding EastSectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
                                 <TextBlock x:Name="ArcadeTrack1SectionLabel" Canvas.Left="509" Canvas.Top="111" Text="{Binding Track1SectionLabel}" Foreground="{Binding Track1SectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
                                 <TextBlock x:Name="ArcadeTrack2SectionLabel" Canvas.Left="510" Canvas.Top="355" Text="{Binding Track2SectionLabel}" Foreground="{Binding Track2SectionBrush}" FontSize="12" FontWeight="Bold" Visibility="Collapsed"/>
-                                <TextBlock Canvas.Left="36" Canvas.Top="236" Text="A VONAL" Foreground="#7894A5"/>
-                                <TextBlock Canvas.Left="1027" Canvas.Top="236" Text="B VONAL" Foreground="#7894A5"/>
+                                <TextBlock x:Name="WestRouteName" Canvas.Left="36" Canvas.Top="236" Text="A VONAL" Foreground="#7894A5"/>
+                                <TextBlock x:Name="EastRouteName" Canvas.Left="1027" Canvas.Top="236" Text="B VONAL" Foreground="#7894A5"/>
 
                                 <!-- Peronok -->
-                                <Rectangle Canvas.Left="451" Canvas.Top="222" Width="251" Height="13" Fill="#415667" RadiusX="4" RadiusY="4"/>
-                                <Rectangle Canvas.Left="451" Canvas.Top="344" Width="251" Height="11" Fill="#415667" RadiusX="4" RadiusY="4"/>
-                                <TextBlock Canvas.Left="523" Canvas.Top="239" Text="1. PERON" Foreground="#AEC7D8" FontSize="11"/>
-                                <TextBlock Canvas.Left="523" Canvas.Top="327" Text="2. PERON" Foreground="#AEC7D8" FontSize="11"/>
+                                <Rectangle x:Name="Platform1" Canvas.Left="451" Canvas.Top="222" Width="251" Height="13" Fill="#415667" RadiusX="4" RadiusY="4"/>
+                                <Rectangle x:Name="Platform2" Canvas.Left="451" Canvas.Top="344" Width="251" Height="11" Fill="#415667" RadiusX="4" RadiusY="4"/>
+                                <TextBlock x:Name="Platform1Label" Canvas.Left="523" Canvas.Top="239" Text="1. PERON" Foreground="#AEC7D8" FontSize="11"/>
+                                <TextBlock x:Name="Platform2Label" Canvas.Left="523" Canvas.Top="327" Text="2. PERON" Foreground="#AEC7D8" FontSize="11"/>
                                 <TextBlock x:Name="ArcadeTrack1Heading" Canvas.Left="487" Canvas.Top="163" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#B0C7D4" FontSize="13"/>
-                                <TextBlock x:Name="HardcoreTrack1Heading" Canvas.Left="487" Canvas.Top="143" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#B0C7D4" FontSize="13" Visibility="Collapsed"/>
+                                <TextBlock x:Name="HardcoreTrack1Heading" Canvas.Left="487" Canvas.Top="143" Text="1. VÁGÁNY • ÁTMENŐ FŐVÁGÁNY" Foreground="#858585" FontSize="13" Visibility="Collapsed"/>
                                 <TextBlock x:Name="ArcadeTrack2Heading" Canvas.Left="505" Canvas.Top="287" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#B0C7D4" FontSize="13"/>
-                                <TextBlock x:Name="HardcoreTrack2Heading" Canvas.Left="505" Canvas.Top="267" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#B0C7D4" FontSize="13" Visibility="Collapsed"/>
+                                <TextBlock x:Name="HardcoreTrack2Heading" Canvas.Left="505" Canvas.Top="267" Text="2. VÁGÁNY • MEGELŐZŐ" Foreground="#858585" FontSize="13" Visibility="Collapsed"/>
 
                                 <!-- Vasúti pálya: két sín és kitérő -->
-                                <Path Data="M 28,195 L 1170,195" Stroke="#344653" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
-                                <Path Data="M 28,195 L 1170,195" Stroke="#9FB2BE" StrokeThickness="5"/>
-                                <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#344653" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
-                                <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#9FB2BE" StrokeThickness="5"/>
+                                <Canvas x:Name="ArcadeTrackRails">
+                                    <Path Data="M 28,195 L 1170,195" Stroke="#344653" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
+                                    <Path Data="M 28,195 L 1170,195" Stroke="#9FB2BE" StrokeThickness="5"/>
+                                    <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#344653" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
+                                    <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#9FB2BE" StrokeThickness="5"/>
+                                </Canvas>
+                                <Canvas x:Name="HardcoreTrackRails" Visibility="Collapsed">
+                                    <Path Data="M 28,195 L 1170,195" Stroke="#383838" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
+                                    <Path Data="M 28,195 L 1170,195" Stroke="#686868" StrokeThickness="5"/>
+                                    <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#383838" StrokeThickness="15" StrokeDashArray="1.1,0.9"/>
+                                    <Path Data="M 325,195 L 415,318 L 740,318 L 830,195" Stroke="#686868" StrokeThickness="5"/>
+                                </Canvas>
                                 <!-- Arcade mód: az állított váltóág zöld kiemelése. -->
                                 <Canvas x:Name="ArcadeTurnoutPaths">
                                     <Path Data="M 325,195 L 415,195" Stroke="{Binding WestTurnout.StraightBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -159,17 +167,17 @@
                                     <TextBlock Canvas.Left="270" Canvas.Top="314" Text="aktív váltóút" Foreground="#A6C3D4"/>
                                 </Canvas>
                                 <Canvas x:Name="HardcoreLegend" Visibility="Collapsed">
-                                    <TextBlock Canvas.Left="30" Canvas.Top="291" Text="ÁLLAPOTOK" Foreground="#8AA6B7" FontSize="11"/>
-                                    <Rectangle Canvas.Left="30" Canvas.Top="316" Width="20" Height="6" Fill="#74838D"/>
-                                    <TextBlock Canvas.Left="56" Canvas.Top="310" Text="szabad szakasz" Foreground="#A6C3D4" FontSize="10"/>
-                                    <Rectangle Canvas.Left="151" Canvas.Top="316" Width="20" Height="6" Fill="Salmon"/>
-                                    <TextBlock Canvas.Left="177" Canvas.Top="310" Text="foglalt szakasz" Foreground="#A6C3D4" FontSize="10"/>
-                                    <Rectangle Canvas.Left="30" Canvas.Top="339" Width="22" Height="6" Fill="#48DFAF"/>
-                                    <TextBlock Canvas.Left="58" Canvas.Top="333" Text="beállított vágányút" Foreground="#A6C3D4" FontSize="10"/>
+                                    <TextBlock Canvas.Left="30" Canvas.Top="291" Text="ÁLLAPOTOK" Foreground="#888888" FontSize="11"/>
+                                    <Rectangle Canvas.Left="30" Canvas.Top="316" Width="20" Height="6" Fill="#686868"/>
+                                    <TextBlock Canvas.Left="56" Canvas.Top="310" Text="szabad szakasz" Foreground="#999999" FontSize="10"/>
+                                    <Rectangle Canvas.Left="151" Canvas.Top="316" Width="20" Height="6" Fill="#E00000"/>
+                                    <TextBlock Canvas.Left="177" Canvas.Top="310" Text="foglalt szakasz" Foreground="#999999" FontSize="10"/>
+                                    <Rectangle Canvas.Left="30" Canvas.Top="339" Width="22" Height="6" Fill="#00C98A"/>
+                                    <TextBlock Canvas.Left="58" Canvas.Top="333" Text="beállított vágányút" Foreground="#999999" FontSize="10"/>
                                     <Ellipse Canvas.Left="188" Canvas.Top="336" Width="11" Height="11" Fill="LimeGreen"/>
-                                    <TextBlock Canvas.Left="204" Canvas.Top="333" Text="szabad jelző" Foreground="#A6C3D4" FontSize="10"/>
-                                    <Ellipse Canvas.Left="287" Canvas.Top="336" Width="11" Height="11" Fill="OrangeRed"/>
-                                    <TextBlock Canvas.Left="303" Canvas.Top="333" Text="megállj jelző" Foreground="#A6C3D4" FontSize="10"/>
+                                    <TextBlock Canvas.Left="204" Canvas.Top="333" Text="szabad jelző" Foreground="#999999" FontSize="10"/>
+                                    <Ellipse Canvas.Left="287" Canvas.Top="336" Width="11" Height="11" Fill="#686868"/>
+                                    <TextBlock Canvas.Left="303" Canvas.Top="333" Text="megállj jelző" Foreground="#999999" FontSize="10"/>
                                 </Canvas>
                             </Canvas>
 
@@ -181,7 +189,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Path Data="{Binding}" Width="1200" Height="370" Stretch="None"
-                                              Stroke="#48DFAF" StrokeThickness="5" StrokeStartLineCap="Round"
+                                              Stroke="#00C98A" StrokeThickness="5" StrokeStartLineCap="Round"
                                               StrokeEndLineCap="Round" IsHitTestVisible="False"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -209,10 +217,10 @@
                                 </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Width="108" Background="#101D27" BorderBrush="{Binding StatusBrush}"
+                                        <Border Width="108" Background="#000000" BorderBrush="{Binding StatusBrush}"
                                                 BorderThickness="1" CornerRadius="3" Padding="3,2" ToolTip="{Binding Description}">
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Code}" Foreground="#A8C0D0" FontSize="8" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding Code}" Foreground="#8A8A8A" FontSize="8" FontWeight="Bold"/>
                                                 <TextBlock Text="{Binding StateText}" Foreground="{Binding StatusBrush}"
                                                            FontSize="8" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
@@ -269,7 +277,7 @@
                                                 ToolTip="{Binding Description}">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding Code}" HorizontalAlignment="Center"
-                                                           FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#E5C93A"/>
+                                                            FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#D6C500"/>
                                                 <Path Data="{Binding HardcoreSymbolGeometry}" HorizontalAlignment="Center"
                                                       Width="20" Height="13" Margin="0,2,0,0"
                                                       Fill="{Binding HardcoreAspectBrush}" Stretch="Fill"/>
@@ -292,11 +300,11 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Tag="{Binding}" Click="LineExit_Click" Width="96" Height="44"
-                                                Padding="3" Background="#0A121A" BorderBrush="{Binding SelectionBorderBrush}"
+                                                 Padding="3" Background="#000000" BorderBrush="{Binding SelectionBorderBrush}"
                                                 BorderThickness="{Binding SelectionBorderThickness}" ToolTip="{Binding Description}">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding DirectionText}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="{Binding Code}" FontSize="8" HorizontalAlignment="Center" Foreground="#91ADBC"/>
+                                                <TextBlock Text="{Binding Code}" FontSize="8" HorizontalAlignment="Center" Foreground="#888888"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -354,10 +362,10 @@
                                                 ToolTip="{Binding Description}">
                                             <Canvas Width="44" Height="34">
                                                 <TextBlock Canvas.Left="1" Canvas.Top="0" Text="{Binding Code}"
-                                                           FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#E5C93A"/>
-                                                <Path Data="{Binding HardcoreSwitchGeometry}" Stroke="#78848A" StrokeThickness="2"
+                                                           FontFamily="Consolas" FontSize="9" FontWeight="Bold" Foreground="#D6C500"/>
+                                                <Path Data="{Binding HardcoreSwitchGeometry}" Stroke="#686868" StrokeThickness="2"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
-                                                <Path Data="{Binding HardcoreBladePath}" Stroke="#D8D8D8" StrokeThickness="3"
+                                                <Path Data="{Binding HardcoreBladePath}" Stroke="#8A8A8A" StrokeThickness="3"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
                                             </Canvas>
                                         </Button>

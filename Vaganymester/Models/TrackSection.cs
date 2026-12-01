@@ -53,8 +53,10 @@ public sealed class TrackSection : BindableBase
         : IsRouteReserved ? "SZABAD · ÚTVONAL LEZÁRVA" : "SZABAD";
 
     public Brush StatusBrush => IsOccupied
-        ? Brushes.Salmon
-        : Brushes.SlateGray;
+        ? new SolidColorBrush(Color.FromRgb(224, 0, 0))
+        : IsRouteReserved
+            ? new SolidColorBrush(Color.FromRgb(0, 201, 138))
+            : new SolidColorBrush(Color.FromRgb(104, 104, 104));
 
     public TrackSection(string code, string description, double startPosition, double endPosition,
         int? track, double canvasLeft, double canvasTop)
