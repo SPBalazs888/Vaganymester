@@ -461,13 +461,13 @@ public partial class MainWindow : Window
         AdvanceSimulation(Engine.Step);
     }
 
-    private void TrackMapCanvas_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (Engine.SafetyEnabled || IsInsideMapButton(e.OriginalSource as DependencyObject)) return;
+        if (Engine.SafetyEnabled || IsInsideButton(e.OriginalSource as DependencyObject)) return;
         ClearHardcoreMapSelection();
     }
 
-    private static bool IsInsideMapButton(DependencyObject? source)
+    private static bool IsInsideButton(DependencyObject? source)
     {
         while (source != null)
         {
