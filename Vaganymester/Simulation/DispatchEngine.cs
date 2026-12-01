@@ -75,6 +75,7 @@ public sealed class DispatchEngine : BindableBase
             Raise(nameof(HasSelectedRoute));
             Raise(nameof(SelectedRouteSummary));
             Raise(nameof(RouteInteractionHint));
+            Raise(nameof(IsSelectedRouteWithdrawal));
         }
     }
 
@@ -90,6 +91,7 @@ public sealed class DispatchEngine : BindableBase
             Raise(nameof(HasSelectedRoute));
             Raise(nameof(SelectedRouteSummary));
             Raise(nameof(RouteInteractionHint));
+            Raise(nameof(IsSelectedRouteWithdrawal));
         }
     }
 
@@ -105,12 +107,22 @@ public sealed class DispatchEngine : BindableBase
     }
 
     public bool HasSelectedRoute => RouteStartSignal != null && SelectedRouteDestinationCode != null;
+    private bool IsRouteWithdrawalStartSelected => RouteStartSignal != null &&
+        _routeReservations.ContainsKey(RouteStartSignal.Code);
+    public bool IsSelectedRouteWithdrawal => HasSelectedRoute && IsRouteWithdrawalStartSelected &&
+        _routeDestinations.TryGetValue(RouteStartSignal!.Code, out string? destination) &&
+        destination == SelectedRouteDestinationCode;
     public string SelectedRouteSummary => HasSelectedRoute
-        ? $"{RouteStartSignal!.Code}  →  {SelectedRouteDestinationCode}"
+        ? IsSelectedRouteWithdrawal
+            ? $"VISSZAVONÁS · {RouteStartSignal!.Code}  →  {SelectedRouteDestinationCode}"
+            : $"{RouteStartSignal!.Code}  →  {SelectedRouteDestinationCode}"
         : RouteStartSignal != null ? $"{RouteStartSignal.Code}  →  cél kiválasztása" : "";
     public string RouteInteractionHint => HasSelectedRoute
-        ? IsRouteCommandArmed ? "Vágányút-parancs előkészítve · küldésre vár" : "Válassz műveletet a kijelölt útvonalhoz"
-        : RouteStartSignal != null ? "Válassz egy kékkel kiemelt célpontot a vágányrajzon"
+        ? IsSelectedRouteWithdrawal ? "A kijelölt útvonal visszavonásra kész" :
+            IsRouteCommandArmed ? "Vágányút-parancs előkészítve · küldésre vár" : "Válassz műveletet a kijelölt útvonalhoz"
+        : RouteStartSignal != null ? IsRouteWithdrawalStartSelected
+            ? "Kattints az aktív vágányút célpontjára a visszavonáshoz"
+            : "Válassz egy kékkel kiemelt célpontot a vágányrajzon"
         : "Kattints egy jelzőre a vágányút kezdőpontjának kiválasztásához";
 
     private void RefreshRouteSelectionVisuals()
@@ -270,6 +282,7 @@ public sealed class DispatchEngine : BindableBase
     private readonly Dictionary<string, string> _routeDestinations = new();
     private readonly Dictionary<string, int> _routeTracks = new();
     private readonly Dictionary<string, PendingRoute> _pendingRoutes = new();
+    private readonly Dictionary<string, string> _routeWithdrawalReasons = new();
     private string? _activeRoutePathSignature;
     private readonly Dictionary<string, HashSet<string>> _routeLockedSections = new();
     private readonly Dictionary<string, Train> _routeTrains = new();
@@ -313,6 +326,7 @@ public sealed class DispatchEngine : BindableBase
         _routeDestinations.Clear();
         _routeTracks.Clear();
         _pendingRoutes.Clear();
+        _routeWithdrawalReasons.Clear();
         PendingRouteStatusText = "";
         _routeLockedSections.Clear();
         _routeTrains.Clear();
@@ -410,6 +424,7 @@ public sealed class DispatchEngine : BindableBase
         foreach (var train in Trains.ToList())
             MoveTrain(train, dt);
         UpdateActiveRouteProgress();
+        ProgressRouteWithdrawals();
         DetectCollisions();
         CompleteDepartures();
         ProcessWaitingTrains();
@@ -604,13 +619,23 @@ public sealed class DispatchEngine : BindableBase
         (signal.Code is "N-BE" or "K-BE" or "V1-K" or "V2-K" or "V1-N" or "V2-N") &&
         !signal.IsGreen && !_routeReservations.ContainsKey(signal.Code);
 
-    public bool CanUseAsRouteDestination(Signal? destination) => RouteStartSignal != null &&
-        destination != null && SelectedRouteDestinationCode == null &&
-        TryCreateRoutePlan(RouteStartSignal, destination.Code, out _, out _);
+    public bool CanUseAsRouteDestination(Signal? destination)
+    {
+        if (RouteStartSignal == null || destination == null || SelectedRouteDestinationCode != null) return false;
+        if (IsRouteWithdrawalStartSelected)
+            return _routeDestinations.TryGetValue(RouteStartSignal.Code, out string? routeDestination) &&
+                routeDestination == destination.Code;
+        return TryCreateRoutePlan(RouteStartSignal, destination.Code, out _, out _);
+    }
 
-    public bool CanUseAsLineExit(LineExit? lineExit) => RouteStartSignal != null &&
-        lineExit != null && SelectedRouteDestinationCode == null &&
-        TryCreateRoutePlan(RouteStartSignal, lineExit.Code, out _, out _);
+    public bool CanUseAsLineExit(LineExit? lineExit)
+    {
+        if (RouteStartSignal == null || lineExit == null || SelectedRouteDestinationCode != null) return false;
+        if (IsRouteWithdrawalStartSelected)
+            return _routeDestinations.TryGetValue(RouteStartSignal.Code, out string? routeDestination) &&
+                routeDestination == lineExit.Code;
+        return TryCreateRoutePlan(RouteStartSignal, lineExit.Code, out _, out _);
+    }
 
     public void SelectSignalOnMap(Signal? signal)
     {
@@ -619,6 +644,7 @@ public sealed class DispatchEngine : BindableBase
 
         if (RouteStartSignal == null || SelectedRouteDestinationCode != null)
         {
+            if (SelectActiveRouteForWithdrawal(signal)) return;
             if (CanStartRouteAt(signal))
             {
                 SetRouteStart(signal);
@@ -640,6 +666,8 @@ public sealed class DispatchEngine : BindableBase
             return;
         }
 
+        if (SelectActiveRouteForWithdrawal(signal)) return;
+
         if (CanStartRouteAt(signal))
         {
             SetRouteStart(signal);
@@ -647,6 +675,17 @@ public sealed class DispatchEngine : BindableBase
         }
 
         SystemMessage = $"{signal.Code}: nem választható cél ehhez a kezdőponthoz. Kattints egy kékkel kiemelt célra.";
+    }
+
+    private bool SelectActiveRouteForWithdrawal(Signal signal)
+    {
+        if (!_routeReservations.ContainsKey(signal.Code)) return false;
+        RouteStartSignal = signal;
+        SelectedRouteDestinationCode = null;
+        IsRouteCommandArmed = false;
+        SelectedSignal = signal;
+        SystemMessage = $"{signal.Code}: aktív vágányút kijelölve. Kattints a hozzá tartozó célpontra a visszavonáshoz.";
+        return true;
     }
 
     public void SelectLineExitOnMap(LineExit? lineExit)
@@ -723,6 +762,118 @@ public sealed class DispatchEngine : BindableBase
         UpdateRouteRoles();
         RefreshRouteSummary();
         return true;
+    }
+
+    public void WithdrawSelectedRouteCommand()
+    {
+        if (SafetyEnabled || !IsSelectedRouteWithdrawal || RouteStartSignal == null)
+        {
+            SystemMessage = "Visszavonáshoz Hardcore módban jelöld ki egy aktív vágányút kezdő- és célpontját.";
+            return;
+        }
+
+        BeginRouteWithdrawal(RouteStartSignal.Code);
+    }
+
+    private void BeginRouteWithdrawal(string startCode)
+    {
+        if (SafetyEnabled || !_routeReservations.ContainsKey(startCode)) return;
+        Signal? start = Signals.FirstOrDefault(signal => signal.Code == startCode);
+        if (start == null) return;
+
+        string destinationCode = _routeDestinations.GetValueOrDefault(startCode, "?");
+        _routeWithdrawalReasons[startCode] = "A jelző Megállj! állásban; a lezárás biztonságos feloldásra vár.";
+        if (start.IsGreen) SetSignal(start, false);
+        SystemMessage = $"{startCode} → {destinationCode}: a jelző Megállj! állásban. A vágányút lezárása a biztonságos feloldásig fennmarad.";
+        Log($"{startCode} → {destinationCode}: vágányút-visszavonás kérve; a lezárás a biztonságos feloldásig fennmarad.", "warning");
+
+        RouteStartSignal = null;
+        SelectedRouteDestinationCode = null;
+        IsRouteCommandArmed = false;
+        UpdateRouteRoles();
+        RefreshRouteSummary();
+        RefreshPendingRouteStatus();
+        ProgressRouteWithdrawals();
+    }
+
+    private bool ProgressRouteWithdrawals()
+    {
+        bool releasedAny = false;
+        foreach (string startCode in _routeWithdrawalReasons.Keys.ToList())
+        {
+            if (!_routeReservations.ContainsKey(startCode))
+            {
+                _routeWithdrawalReasons.Remove(startCode);
+                continue;
+            }
+
+            Signal? start = Signals.FirstOrDefault(signal => signal.Code == startCode);
+            if (start == null) continue;
+
+            if (_routeTrains.TryGetValue(startCode, out Train? enteredTrain))
+            {
+                string[] occupiedRouteSections = [];
+                if (_routeLockedSections.TryGetValue(startCode, out HashSet<string>? lockedRouteSections))
+                    occupiedRouteSections = lockedRouteSections.Where(IsTrackSectionOccupied).ToArray();
+
+                _routeWithdrawalReasons[startCode] = occupiedRouteSections.Length > 0
+                    ? $"{string.Join(", ", occupiedRouteSections)} foglalt; a vonat teljes kiürülésére és az útoldásra vár."
+                    : enteredTrain.Crashed
+                        ? $"A(z) {enteredTrain.Number} balesetes vonat miatt a lezárás fennmarad."
+                        : "A vonat már belépett; a vágányút oldási feltételére vár.";
+                continue;
+            }
+
+            if (_pendingRoutes.TryGetValue(startCode, out PendingRoute? pendingRoute) &&
+                pendingRoute.Turnout is { } turnout && (turnout.IsMoving || turnout.Track != pendingRoute.TargetTrack))
+            {
+                string section = GetTurnoutSectionCode(turnout);
+                _routeWithdrawalReasons[startCode] = turnout.IsMoving
+                    ? $"{section}: a {turnout.Code} váltó állításának befejezésére vár."
+                    : $"{section}: a {turnout.Code} váltó végállásának visszajelzésére vár.";
+                continue;
+            }
+
+            Train? approaching = Trains.FirstOrDefault(train => IsApproaching(train, start) &&
+                (train.Speed > 0.5 || train.IgnoreNextRed));
+            if (approaching != null)
+            {
+                _routeWithdrawalReasons[startCode] = $"{approaching.Number} vonat közelít a vörös {startCode} jelzőhöz; a megállásáig a lezárás fennmarad.";
+                continue;
+            }
+
+            string[] occupiedSections = [];
+            if (_routeLockedSections.TryGetValue(startCode, out HashSet<string>? lockedSections))
+                occupiedSections = lockedSections.Where(IsTrackSectionOccupied).ToArray();
+            if (occupiedSections.Length > 0)
+            {
+                _routeWithdrawalReasons[startCode] = $"{string.Join(", ", occupiedSections)} foglalt; a vonat vége még nem ürítette ki a szakaszt.";
+                continue;
+            }
+
+            if (start.IsGreen)
+            {
+                SetSignal(start, false);
+                continue;
+            }
+
+            RemoveActiveRoute(startCode);
+            releasedAny = true;
+        }
+
+        if (releasedAny)
+        {
+            UpdateTurnoutLocks();
+            UpdateRouteRoles();
+            RefreshRouteSummary();
+            RefreshSectionIndicators();
+        }
+        else
+        {
+            RefreshPendingRouteStatus();
+        }
+
+        return releasedAny;
     }
 
     public void CancelSelectedRouteCommand()
@@ -837,6 +988,12 @@ public sealed class DispatchEngine : BindableBase
     {
         foreach (var (code, route) in _pendingRoutes.ToList())
         {
+            if (_routeWithdrawalReasons.ContainsKey(code))
+            {
+                route.WaitingReason = "";
+                continue;
+            }
+
             string? waitingReason = null;
             if (route.Turnout is { } point)
             {
@@ -870,9 +1027,12 @@ public sealed class DispatchEngine : BindableBase
 
     private void RefreshPendingRouteStatus()
     {
-        PendingRouteStatusText = string.Join("   •   ", _pendingRoutes.Values
+        IEnumerable<string> pendingReasons = _pendingRoutes.Values
             .Where(route => !string.IsNullOrWhiteSpace(route.WaitingReason))
-            .Select(route => $"{route.Start.Code} → {route.DestinationCode}: {route.WaitingReason}"));
+            .Select(route => $"{route.Start.Code} → {route.DestinationCode}: {route.WaitingReason}");
+        IEnumerable<string> withdrawalReasons = _routeWithdrawalReasons.Select(withdrawal =>
+            $"{withdrawal.Key} → {_routeDestinations.GetValueOrDefault(withdrawal.Key, "?")}: {withdrawal.Value}");
+        PendingRouteStatusText = string.Join("   •   ", pendingReasons.Concat(withdrawalReasons));
     }
 
     private void UpdateRouteRoles()
@@ -886,6 +1046,7 @@ public sealed class DispatchEngine : BindableBase
             Signal? destination = Signals.FirstOrDefault(signal => signal.Code == destinationCode);
             if (destination != null) destination.RouteRole = "CÉL";
         }
+        Raise(nameof(IsSelectedRouteWithdrawal));
     }
 
     private void RefreshRouteSummary()
@@ -990,6 +1151,11 @@ public sealed class DispatchEngine : BindableBase
         Signal? start = Signals.FirstOrDefault(candidate => candidate.Code == startCode);
         bool pending = _pendingRoutes.ContainsKey(startCode);
         if (start == null) return;
+        if (!SafetyEnabled)
+        {
+            BeginRouteWithdrawal(startCode);
+            return;
+        }
         if (start.IsGreen || Trains.Any(train => IsApproaching(train, start)) ||
             (!pending && IsBusy(section)))
         {
@@ -1122,12 +1288,20 @@ public sealed class DispatchEngine : BindableBase
 
     private void RemoveActiveRoute(string startCode)
     {
+        string destinationCode = _routeDestinations.GetValueOrDefault(startCode, "?");
+        bool wasWithdrawal = _routeWithdrawalReasons.Remove(startCode);
         _routeLockedSections.Remove(startCode);
         _routeReservations.Remove(startCode);
         _routeDestinations.Remove(startCode);
         _routeTracks.Remove(startCode);
         _pendingRoutes.Remove(startCode);
         _routeTrains.Remove(startCode);
+        RefreshPendingRouteStatus();
+        if (wasWithdrawal)
+        {
+            SystemMessage = $"{startCode} → {destinationCode}: a visszavont vágányút lezárása felszabadult.";
+            Log($"{startCode} → {destinationCode}: a visszavont vágányút lezárása felszabadult.", "success");
+        }
     }
 
     public void ToggleTurnout(Turnout? point)
