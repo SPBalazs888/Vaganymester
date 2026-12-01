@@ -12,9 +12,16 @@ public sealed class DispatchEngine : BindableBase
 {
     private const double WestPoint = 325;
     private const double EastPoint = 830;
+    private const double TurnoutTravelSeconds = 1.5;
+
+    private sealed record PendingRoute(Signal Start, string DestinationCode, Turnout? Turnout,
+        int TargetTrack, string Section, int Track, bool RequiresClearTrack, string[] RouteSections);
 
     public ObservableCollection<Train> Trains { get; } = new();
     public ObservableCollection<Signal> Signals { get; } = new();
+    public ObservableCollection<TrackSection> TrackSections { get; } = new();
+    public ObservableCollection<Geometry> ActiveRoutePaths { get; } = new();
+    public ObservableCollection<LineExit> LineExits { get; } = new();
     public ObservableCollection<Turnout> Turnouts { get; } = new();
     public ObservableCollection<Driver> Drivers { get; } = new();
     public ObservableCollection<ScheduleItem> Timetable { get; } = new();
@@ -27,10 +34,102 @@ public sealed class DispatchEngine : BindableBase
     public Train? SelectedTrain { get => _selectedTrain; set => Set(ref _selectedTrain, value); }
 
     private Signal? _selectedSignal;
-    public Signal? SelectedSignal { get => _selectedSignal; set => Set(ref _selectedSignal, value); }
+    public Signal? SelectedSignal
+    {
+        get => _selectedSignal;
+        set
+        {
+            if (ReferenceEquals(_selectedSignal, value)) return;
+            if (_selectedSignal != null) _selectedSignal.IsSelectedOnMap = false;
+            if (!Set(ref _selectedSignal, value)) return;
+            if (value != null) value.IsSelectedOnMap = true;
+        }
+    }
 
     private Turnout? _selectedTurnout;
-    public Turnout? SelectedTurnout { get => _selectedTurnout; set => Set(ref _selectedTurnout, value); }
+    public Turnout? SelectedTurnout
+    {
+        get => _selectedTurnout;
+        set
+        {
+            if (ReferenceEquals(_selectedTurnout, value)) return;
+            if (_selectedTurnout != null) _selectedTurnout.IsSelectedOnMap = false;
+            if (!Set(ref _selectedTurnout, value)) return;
+            if (value != null) value.IsSelectedOnMap = true;
+        }
+    }
+
+    private Signal? _routeStartSignal;
+    public Signal? RouteStartSignal
+    {
+        get => _routeStartSignal;
+        private set
+        {
+            if (!Set(ref _routeStartSignal, value)) return;
+            UpdateRouteRoles();
+            RefreshRouteSelectionVisuals();
+            RefreshRouteSummary();
+            Raise(nameof(HasSelectedRoute));
+            Raise(nameof(SelectedRouteSummary));
+            Raise(nameof(RouteInteractionHint));
+        }
+    }
+
+    private string? _selectedRouteDestinationCode;
+    public string? SelectedRouteDestinationCode
+    {
+        get => _selectedRouteDestinationCode;
+        private set
+        {
+            if (!Set(ref _selectedRouteDestinationCode, value)) return;
+            RefreshRouteSelectionVisuals();
+            RefreshRouteSummary();
+            Raise(nameof(HasSelectedRoute));
+            Raise(nameof(SelectedRouteSummary));
+            Raise(nameof(RouteInteractionHint));
+        }
+    }
+
+    private bool _isRouteCommandArmed;
+    public bool IsRouteCommandArmed
+    {
+        get => _isRouteCommandArmed;
+        private set
+        {
+            if (!Set(ref _isRouteCommandArmed, value)) return;
+            Raise(nameof(RouteInteractionHint));
+        }
+    }
+
+    public bool HasSelectedRoute => RouteStartSignal != null && SelectedRouteDestinationCode != null;
+    public string SelectedRouteSummary => HasSelectedRoute
+        ? $"{RouteStartSignal!.Code}  →  {SelectedRouteDestinationCode}"
+        : RouteStartSignal != null ? $"{RouteStartSignal.Code}  →  cél kiválasztása" : "";
+    public string RouteInteractionHint => HasSelectedRoute
+        ? IsRouteCommandArmed ? "Vágányút-parancs előkészítve · küldésre vár" : "Válassz műveletet a kijelölt útvonalhoz"
+        : RouteStartSignal != null ? "Válassz egy kékkel kiemelt célpontot a vágányrajzon"
+        : "Kattints egy jelzőre a vágányút kezdőpontjának kiválasztásához";
+
+    private void RefreshRouteSelectionVisuals()
+    {
+        foreach (Signal signal in Signals)
+        {
+            signal.IsRouteStartSelected = signal == RouteStartSignal;
+            signal.IsSelectedRouteDestination = signal.Code == SelectedRouteDestinationCode;
+            signal.IsSelectableRouteDestination = RouteStartSignal != null &&
+                SelectedRouteDestinationCode == null && CanUseAsRouteDestination(signal);
+        }
+
+        foreach (LineExit lineExit in LineExits)
+        {
+            lineExit.IsSelectedDestination = lineExit.Code == SelectedRouteDestinationCode;
+            lineExit.IsSelectableDestination = RouteStartSignal != null &&
+                SelectedRouteDestinationCode == null && CanUseAsLineExit(lineExit);
+        }
+    }
+
+    private string _routeSummary = "NINCS KIJELÖLT VÁGÁNYÚT";
+    public string RouteSummary { get => _routeSummary; private set => Set(ref _routeSummary, value); }
 
     private bool _isRunning = true;
     public bool IsRunning
@@ -38,7 +137,9 @@ public sealed class DispatchEngine : BindableBase
         get => _isRunning;
         set { if (Set(ref _isRunning, value)) Raise(nameof(RunButtonText)); }
     }
-    public string RunButtonText => IsRunning ? UiLanguage.Text("⏸  Szünet", "⏸  Pause") : UiLanguage.Text("▶  Indítás", "▶  Start");
+    public string RunButtonText => SafetyEnabled
+        ? IsRunning ? "⏸  Szünet" : "▶  Indítás"
+        : IsRunning ? "SZOLGÁLAT SZÜNETELTETÉSE" : "SZOLGÁLAT FOLYTATÁSA";
 
     private bool _safetyEnabled = true;
     public bool SafetyEnabled
@@ -48,9 +149,11 @@ public sealed class DispatchEngine : BindableBase
         {
             if (Set(ref _safetyEnabled, value))
             {
-                Log(value ? UiLanguage.Text("Biztonságos üzem: vágányút-ellenőrzés BE.", "Safe operation: route checks ON.") :
-                    UiLanguage.Text("FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", "WARNING! Route safety checks are OFF."), value ? "success" : "danger");
+                Log(value
+                    ? "Biztonságos üzem: vágányút-ellenőrzés BE."
+                    : "FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", value ? "success" : "danger");
                 Raise(nameof(GameModeText));
+                Raise(nameof(RunButtonText));
             }
         }
     }
@@ -78,22 +181,23 @@ public sealed class DispatchEngine : BindableBase
 
     public int ActiveCount => Trains.Count;
 
-    // A vonat által ténylegesen elfoglalt szakasz és a szabad jelzéssel beállított útvonal külön állapot.
+    // A vonat foglaltsága és az egyes vágányúti szakaszok lezárása külön állapot.
     private bool IsBusy(string section) => Trains.Any(t => Occupies(t, section));
     private bool IsRouteSet(string section) =>
         Trains.Any(t => t.PendingSection == section) ||
-        Signals.Any(s => s.IsGreen && DestinationFor(s) == section);
+        _routeReservations.Values.Contains(section) ||
+        Signals.Any(signal => signal.IsGreen && DestinationFor(signal) == section);
     private string SectionLabel(string section, string name) => IsBusy(section)
-        ? (UiLanguage.IsEnglish ? $"{name}: OCCUPIED" : $"{name}: FOGLALT")
-        : IsRouteSet(section) ? (UiLanguage.IsEnglish ? $"{name}: ROUTE SET" : $"{name}: ÚTVONAL BEÁLLÍTVA") : (UiLanguage.IsEnglish ? $"{name}: CLEAR" : $"{name}: SZABAD");
+        ? $"{name}: FOGLALT"
+        : IsRouteSet(section) ? $"{name}: ÚTVONAL BEÁLLÍTVA" : $"{name}: SZABAD";
     private Brush SectionBrush(string section) => IsBusy(section)
         ? Brushes.Salmon
         : IsRouteSet(section) ? Brushes.Goldenrod : Brushes.MediumSpringGreen;
 
-    public string WestSectionLabel => SectionLabel("NYUGAT", UiLanguage.Text("NYUGATI BLOKK", "WEST BLOCK"));
-    public string EastSectionLabel => SectionLabel("KELET", UiLanguage.Text("KELETI BLOKK", "EAST BLOCK"));
-    public string Track1SectionLabel => SectionLabel("VÁGÁNY 1", UiLanguage.Text("1. VÁGÁNY", "TRACK 1"));
-    public string Track2SectionLabel => SectionLabel("VÁGÁNY 2", UiLanguage.Text("2. VÁGÁNY", "TRACK 2"));
+    public string WestSectionLabel => SectionLabel("NYUGAT", "NYUGATI BLOKK");
+    public string EastSectionLabel => SectionLabel("KELET", "KELETI BLOKK");
+    public string Track1SectionLabel => SectionLabel("VÁGÁNY 1", "1. VÁGÁNY");
+    public string Track2SectionLabel => SectionLabel("VÁGÁNY 2", "2. VÁGÁNY");
     public Brush WestSectionBrush => SectionBrush("NYUGAT");
     public Brush EastSectionBrush => SectionBrush("KELET");
     public Brush Track1SectionBrush => SectionBrush("VÁGÁNY 1");
@@ -105,9 +209,46 @@ public sealed class DispatchEngine : BindableBase
         Raise(nameof(EastSectionLabel)); Raise(nameof(EastSectionBrush));
         Raise(nameof(Track1SectionLabel)); Raise(nameof(Track1SectionBrush));
         Raise(nameof(Track2SectionLabel)); Raise(nameof(Track2SectionBrush));
+        foreach (TrackSection section in TrackSections)
+        {
+            Train? occupyingTrain = Trains.FirstOrDefault(train => Occupies(train, section));
+            bool routeReserved = _routeLockedSections.Values.Any(locked => locked.Contains(section.Code));
+            section.UpdateState(occupyingTrain != null, occupyingTrain?.Number, routeReserved);
+        }
+        RefreshActiveRoutePaths();
     }
 
-    private string _systemMessage = UiLanguage.Text("A biztosítóberendezés üzemkész. Válassz jelzőt a pályarajzon!", "The interlocking is ready. Select a signal on the diagram.");
+    private void RefreshActiveRoutePaths()
+    {
+        // A zöld útvonal a lefoglalt menetet mutatja; a jelző állása ettől független.
+        var pathData = _routeDestinations
+            .OrderBy(route => route.Key, StringComparer.Ordinal)
+            .Select(route => RoutePathData(route.Key, route.Value))
+            .OfType<string>()
+            .ToList();
+        string signature = string.Join("|", pathData);
+        if (signature == _activeRoutePathSignature) return;
+
+        _activeRoutePathSignature = signature;
+        ActiveRoutePaths.Clear();
+        foreach (string data in pathData)
+            ActiveRoutePaths.Add(Geometry.Parse(data));
+    }
+
+    private static string? RoutePathData(string start, string destination) => (start, destination) switch
+    {
+        ("N-BE", "V1-K") => "M 260,195 L 745,195",
+        ("N-BE", "V2-K") => "M 260,195 L 325,195 L 415,318 L 745,318",
+        ("K-BE", "V1-N") => "M 960,195 L 430,195",
+        ("K-BE", "V2-N") => "M 960,195 L 830,195 L 740,318 L 430,318",
+        ("V1-K", "KE-KI") => "M 745,195 L 1170,195",
+        ("V2-K", "KE-KI") => "M 745,318 L 740,318 L 830,195 L 1170,195",
+        ("V1-N", "NY-KI") => "M 430,195 L 28,195",
+        ("V2-N", "NY-KI") => "M 430,318 L 415,318 L 325,195 L 28,195",
+        _ => null
+    };
+
+    private string _systemMessage = "Szolgálat átvéve. A jelzők megállj állásban; a menetrend rögzítve.";
     public string SystemMessage { get => _systemMessage; private set => Set(ref _systemMessage, value); }
 
     private int _manualCounter = 9000;
@@ -115,6 +256,14 @@ public sealed class DispatchEngine : BindableBase
     private sealed record RequestedTrain(string Number, int Direction, TrainType Type,
         string Destination, double RequestedAt);
     private readonly List<RequestedTrain> _manualQueue = new();
+    private readonly Dictionary<string, string> _routeReservations = new();
+    private readonly Dictionary<string, string> _routeDestinations = new();
+    private readonly Dictionary<string, int> _routeTracks = new();
+    private readonly Dictionary<string, PendingRoute> _pendingRoutes = new();
+    private string? _activeRoutePathSignature;
+    private readonly Dictionary<string, HashSet<string>> _routeLockedSections = new();
+    private readonly Dictionary<string, Train> _routeTrains = new();
+    private readonly Dictionary<Turnout, double> _turnoutMoveRemaining = new();
 
     public int WaitingCount => Timetable.Count(p => !p.Spawned && p.DueSecond <= _elapsed) + _manualQueue.Count;
     public string WaitingSummary
@@ -125,8 +274,8 @@ public sealed class DispatchEngine : BindableBase
                 + _manualQueue.Count(p => p.Direction > 0);
             int east = WaitingCount - west;
             return WaitingCount == 0
-                ? UiLanguage.Text("Nincs várakozó érkezés.", "No trains waiting to arrive.")
-                : (UiLanguage.IsEnglish ? $"Waiting: {west} from the west, {east} from the east. Trains are waiting on the open line beyond the diagram." : $"Várakozik: {west} nyugatról, {east} keletről. A vonatok a nyílt vonalon, a rajzon kívül várnak.");
+                ? "Nincs menetrend szerinti vonat várakozásban."
+                : $"Menetrend szerint várakozik: {west} járat nyugatról, {east} járat keletről.";
         }
     }
     private void RefreshWaitingIndicators()
@@ -141,6 +290,8 @@ public sealed class DispatchEngine : BindableBase
     {
         Trains.Clear();
         Signals.Clear();
+        TrackSections.Clear();
+        LineExits.Clear();
         Turnouts.Clear();
         Drivers.Clear();
         Timetable.Clear();
@@ -148,51 +299,76 @@ public sealed class DispatchEngine : BindableBase
         _elapsed = 0;
         _manualCounter = 9000;
         _manualQueue.Clear();
+        _routeReservations.Clear();
+        _routeDestinations.Clear();
+        _routeTracks.Clear();
+        _pendingRoutes.Clear();
+        _routeLockedSections.Clear();
+        _routeTrains.Clear();
+        ActiveRoutePaths.Clear();
+        _activeRoutePathSignature = null;
+        _turnoutMoveRemaining.Clear();
+        RouteStartSignal = null;
+        SelectedRouteDestinationCode = null;
+        IsRouteCommandArmed = false;
+        RefreshRouteSummary();
         SelectedTrain = null;
         SelectedSignal = null;
         SelectedTurnout = null;
         ArrivedCount = 0;
         CollisionCount = 0;
         IsRunning = true;
-        SystemMessage = UiLanguage.Text("Állomás üzemkész. Állíts váltót, majd jelzőt, és engedd a vonatokat!", "Station ready. Set the points and signals to let trains through.");
+        SystemMessage = "Szolgálat átvéve. A jelzők megállj állásban; a menetrend rögzítve.";
 
-        Drivers.Add(new Driver("Kovács András", UiLanguage.Text("22 év gyakorlat", "22 years of experience"), 1.15, "MV-101"));
-        Drivers.Add(new Driver("Szabó Anna", UiLanguage.Text("13 év gyakorlat", "13 years of experience"), 1.10, "MV-204"));
-        Drivers.Add(new Driver("Nagy Péter", UiLanguage.Text("8 év gyakorlat", "8 years of experience"), 0.95, "MV-116"));
-        Drivers.Add(new Driver("Tóth Eszter", UiLanguage.Text("18 év gyakorlat", "18 years of experience"), 1.12, "MV-310"));
-        Drivers.Add(new Driver("Farkas Gábor", UiLanguage.Text("5 év gyakorlat", "5 years of experience"), 0.90, "MV-228"));
-        Drivers.Add(new Driver("Molnár Dóra", UiLanguage.Text("11 év gyakorlat", "11 years of experience"), 1.05, "MV-177"));
-        Drivers.Add(new Driver("Varga Balázs", UiLanguage.Text("16 év gyakorlat", "16 years of experience"), 1.08, "MV-502"));
-        Drivers.Add(new Driver("Kiss Réka", UiLanguage.Text("7 év gyakorlat", "7 years of experience"), 0.97, "MV-148"));
+        TrackSections.Add(new TrackSection("S0", "Nyugati vonal", 35, 260, null, 48, 96));
+        TrackSections.Add(new TrackSection("S1", "Nyugati váltókörzet", 260, 415, null, 294, 96));
+        TrackSections.Add(new TrackSection("S2", "1. vágány – nyugati szakasz", 415, 570, 0, 485, 164));
+        TrackSections.Add(new TrackSection("S3", "1. vágány – keleti szakasz", 570, 745, 0, 604, 164));
+        TrackSections.Add(new TrackSection("S4", "2. vágány – nyugati szakasz", 415, 570, 1, 485, 289));
+        TrackSections.Add(new TrackSection("S5", "2. vágány – keleti szakasz", 570, 745, 1, 604, 289));
+        TrackSections.Add(new TrackSection("S6", "Keleti váltókörzet", 745, 960, null, 796, 96));
+        TrackSections.Add(new TrackSection("S7", "Keleti vonal", 960, 1180, null, 1018, 96));
 
-        // X értékek: nyugati bejárat 260, keleti bejárat 960,
+        Drivers.Add(new Driver("Kovács András", "22 év gyakorlat", 1.15, "MV-101"));
+        Drivers.Add(new Driver("Szabó Anna", "13 év gyakorlat", 1.10, "MV-204"));
+        Drivers.Add(new Driver("Nagy Péter", "8 év gyakorlat", 0.95, "MV-116"));
+        Drivers.Add(new Driver("Tóth Eszter", "18 év gyakorlat", 1.12, "MV-310"));
+        Drivers.Add(new Driver("Farkas Gábor", "5 év gyakorlat", 0.90, "MV-228"));
+        Drivers.Add(new Driver("Molnár Dóra", "11 év gyakorlat", 1.05, "MV-177"));
+        Drivers.Add(new Driver("Varga Balázs", "16 év gyakorlat", 1.08, "MV-502"));
+        Drivers.Add(new Driver("Kiss Réka", "7 év gyakorlat", 0.97, "MV-148"));
+
+        // X értékek: megközelítési pontok -150 / 1340, bejárati jelzők 260 / 960,
         // 1./2. vágány keleti kijárat 745, nyugati kijárat 430.
-        Signals.Add(new Signal("N-BE", UiLanguage.Text("Nyugati bejárati jelző", "West entry signal"), 260, +1, -1, 248, 137));
-        Signals.Add(new Signal("K-BE", UiLanguage.Text("Keleti bejárati jelző", "East entry signal"), 960, -1, -1, 948, 137));
-        Signals.Add(new Signal("V1-K", UiLanguage.Text("1. vágány keleti kijárati jelző", "Track 1 east exit signal"), 745, +1, 0, 733, 137));
-        Signals.Add(new Signal("V2-K", UiLanguage.Text("2. vágány keleti kijárati jelző", "Track 2 east exit signal"), 745, +1, 1, 733, 260));
-        Signals.Add(new Signal("V1-N", UiLanguage.Text("1. vágány nyugati kijárati jelző", "Track 1 west exit signal"), 430, -1, 0, 418, 137));
-        Signals.Add(new Signal("V2-N", UiLanguage.Text("2. vágány nyugati kijárati jelző", "Track 2 west exit signal"), 430, -1, 1, 418, 260));
+        Signals.Add(new Signal("N-BE", "Nyugati bejárati jelző", 260, +1, -1, 248, 137));
+        Signals.Add(new Signal("K-BE", "Keleti bejárati jelző", 960, -1, -1, 948, 137));
+        Signals.Add(new Signal("V1-K", "1. vágány keleti kijárati jelző", 745, +1, 0, 733, 137));
+        Signals.Add(new Signal("V2-K", "2. vágány keleti kijárati jelző", 745, +1, 1, 733, 260));
+        Signals.Add(new Signal("V1-N", "1. vágány nyugati kijárati jelző", 430, -1, 0, 418, 137));
+        Signals.Add(new Signal("V2-N", "2. vágány nyugati kijárati jelző", 430, -1, 1, 418, 260));
 
-        Turnouts.Add(new Turnout("W1", UiLanguage.Text("Nyugati váltó", "West points"), 305, 48));
-        Turnouts.Add(new Turnout("W2", UiLanguage.Text("Keleti váltó", "East points"), 800, 48));
+        LineExits.Add(new LineExit("NY-KI", "Nyugati vonali kijárat", "← VONAL", 14, 167));
+        LineExits.Add(new LineExit("KE-KI", "Keleti vonali kijárat", "VONAL →", 1090, 167));
+
+        Turnouts.Add(new Turnout("W1", "Nyugati váltó", 305, 48, hardcoreDisplay: !SafetyEnabled));
+        Turnouts.Add(new Turnout("W2", "Keleti váltó", 800, 48, hardcoreDisplay: !SafetyEnabled));
         SelectedSignal = Signals[0];
         SelectedTurnout = WestTurnout;
 
-        AddPlan("S 2412", 2, +1, TrainType.Szemely, "Tiszaváros", 0);
-        AddPlan("IC 502", 11, -1, TrainType.InterCity, "Hegyeshalom", 1);
-        AddPlan("G 921", 27, +1, TrainType.Teher, UiLanguage.Text("Rendezőpályaudvar", "Marshalling yard"), 2);
-        AddPlan("S 2420", 38, -1, TrainType.Szemely, "Berekfalva", 3);
-        AddPlan("IC 506", 52, +1, TrainType.InterCity, "Tiszaváros", 4);
-        AddPlan("S 2431", 68, -1, TrainType.Szemely, "Hegyeshalom", 5);
-        AddPlan("G 935", 81, -1, TrainType.Teher, "Berekfalva", 6);
-        AddPlan("IC 511", 98, +1, TrainType.InterCity, "Tiszaváros", 7);
-        AddPlan("S 2440", 116, +1, TrainType.Szemely, "Tiszaváros", 0);
-        AddPlan("S 2445", 136, -1, TrainType.Szemely, "Hegyeshalom", 1);
+        AddPlan("S 2412", 2 * 60, +1, TrainType.Szemely, "Tiszaváros", 0);
+        AddPlan("IC 502", 11 * 60, -1, TrainType.InterCity, "Hegyeshalom", 1);
+        AddPlan("G 921", 27 * 60, +1, TrainType.Teher, "Rendezőpályaudvar", 2);
+        AddPlan("S 2420", 38 * 60, -1, TrainType.Szemely, "Berekfalva", 3);
+        AddPlan("IC 506", 52 * 60, +1, TrainType.InterCity, "Tiszaváros", 4);
+        AddPlan("S 2431", 68 * 60, -1, TrainType.Szemely, "Hegyeshalom", 5);
+        AddPlan("G 935", 81 * 60, -1, TrainType.Teher, "Berekfalva", 6);
+        AddPlan("IC 511", 98 * 60, +1, TrainType.InterCity, "Tiszaváros", 7);
+        AddPlan("S 2440", 116 * 60, +1, TrainType.Szemely, "Tiszaváros", 0);
+        AddPlan("S 2445", 136 * 60, -1, TrainType.Szemely, "Hegyeshalom", 1);
         Raise(nameof(ActiveCount));
         RefreshWaitingIndicators();
         Raise(nameof(ClockText));
-        Log(UiLanguage.Text("Forgalmi szolgálat átvéve. A jelzők alapállásban vörösek.", "Dispatch shift started. All signals begin at stop."));
+        Log("Forgalmi szolgálat átvéve. A jelzők alapállásban vörösek.");
         UpdateTurnoutLocks();
         RefreshSectionIndicators();
     }
@@ -218,13 +394,16 @@ public sealed class DispatchEngine : BindableBase
         if (CollisionCount > 0 && !IsRunning) return;
         _elapsed += dt;
         Raise(nameof(ClockText));
+        AdvanceTurnoutMovements(dt);
         // A már közlekedő szerelvények és távozások feldolgozása megelőzi az új belépéseket.
         foreach (var train in Trains.ToList())
             MoveTrain(train, dt);
+        UpdateActiveRouteProgress();
         DetectCollisions();
         CompleteDepartures();
         ProcessWaitingTrains();
         UpdateTurnoutLocks();
+        ProgressPendingRoutes();
         RefreshSectionIndicators();
     }
 
@@ -248,7 +427,7 @@ public sealed class DispatchEngine : BindableBase
                 if (plan != null && plan.Status != reason)
                 {
                     plan.Status = reason;
-                    Log((UiLanguage.IsEnglish ? $"{plan.Number}: {reason.ToLowerInvariant()}. Waiting on the open line." : $"{plan.Number}: {reason.ToLowerInvariant()} A nyílt vonalon várakozik."), "warning");
+                    Log($"{plan.Number}: {reason.ToLowerInvariant()} A nyílt vonalon várakozik.", "warning");
                 }
                 continue;
             }
@@ -256,7 +435,7 @@ public sealed class DispatchEngine : BindableBase
             Driver? driver = plan?.Driver ?? Drivers.FirstOrDefault(d => d.AssignedTrain == "Szabad");
             if (driver == null || driver.AssignedTrain != "Szabad")
             {
-                if (plan != null) plan.Status = UiLanguage.Text("Mozdonyvezetőre vár", "Waiting for a driver");
+                if (plan != null) plan.Status = "Mozdonyvezetőre vár";
                 continue;
             }
 
@@ -266,7 +445,7 @@ public sealed class DispatchEngine : BindableBase
             if (plan != null)
             {
                 plan.Spawned = true;
-                plan.Status = UiLanguage.Text("Forgalomban", "In service");
+                plan.Status = "Forgalomban";
             }
             else if (custom != null) _manualQueue.Remove(custom);
             CreateTrain(number, destination, type, driver, direction);
@@ -281,17 +460,19 @@ public sealed class DispatchEngine : BindableBase
     /// </summary>
     private bool CanSpawn(int direction, out string reason)
     {
-        string side = direction > 0 ? UiLanguage.Text("nyugati", "west") : UiLanguage.Text("keleti", "east");
-        double start = direction > 0 ? 95 : 1090;
-        if (Trains.Any(t => !t.Crashed && Math.Abs(t.X - start) < Train.Length + 70))
+        string side = direction > 0 ? "nyugati" : "keleti";
+        double start = SafetyEnabled
+            ? direction > 0 ? 95 : 1090
+            : direction > 0 ? -150 : 1340;
+        if (Trains.Any(t => !t.Crashed && Math.Abs(t.X - start) < t.Length + 70))
         {
-            reason = (UiLanguage.IsEnglish ? $"Waiting: {side} approach" : $"Vár: {side} bejárat");
+            reason = $"Vár: {side} bejárat";
             return false;
         }
 
         if (SafetyEnabled && Trains.Any(t => !t.Crashed && t.Direction != direction))
         {
-            reason = UiLanguage.Text("Vár: kihaladó vonat", "Waiting: departing train");
+            reason = "Vár: kihaladó vonat";
             return false;
         }
 
@@ -301,16 +482,16 @@ public sealed class DispatchEngine : BindableBase
 
         if (Signals.Any(s => s.IsGreen && DestinationFor(s) == nextBlock))
         {
-            reason = UiLanguage.Text("Vár: bejárat foglalt", "Waiting: approach occupied");
+            reason = "Vár: bejárat foglalt";
             return false;
         }
 
         // Két azonos irányból érkező vonat között maradjon megfelelő térköz.
         if (Trains.Any(t => !t.Crashed && t.Direction == direction &&
-            (direction > 0 ? t.X - Train.Length <= WestPoint + 18
-                           : t.X + Train.Length >= EastPoint - 18)))
+            (direction > 0 ? t.X - t.Length <= WestPoint + 18
+                           : t.X + t.Length >= EastPoint - 18)))
         {
-            reason = UiLanguage.Text("Vár: bejárat foglalt", "Waiting: approach occupied");
+            reason = "Vár: bejárat foglalt";
             return false;
         }
         reason = "";
@@ -321,41 +502,73 @@ public sealed class DispatchEngine : BindableBase
     {
         if (_manualQueue.Count >= 16)
         {
-            Log(UiLanguage.Text("A rendkívüli vonatok várólistája megtelt (16 járat).", "The extra-train queue is full (16 trains)."), "warning");
-            SystemMessage = UiLanguage.Text("A rendkívüli várólista megtelt.", "The extra-train queue is full.");
+            Log("A rendkívüli vonatok várólistája megtelt (16 járat).", "warning");
+            SystemMessage = "A rendkívüli várólista megtelt.";
             return;
         }
         string number = $"R {++_manualCounter}";
         _manualQueue.Add(new RequestedTrain(number, direction, type,
-            direction > 0 ? UiLanguage.Text("Keleti végállomás", "East terminus") : UiLanguage.Text("Nyugati végállomás", "West terminus"), _elapsed));
-        Log((UiLanguage.IsEnglish ? $"{number}: extra train registered and waiting to enter from the open line." : $"{number}: rendkívüli menet rögzítve, a nyílt vonalon vár a belépésre."), "info");
-        SystemMessage = (UiLanguage.IsEnglish ? $"{number} queued. It will enter once the approach is clear." : $"{number} felvéve a várakozási sorba. Csak szabad bevezető szakaszra lép be.");
+            direction > 0 ? "Keleti végállomás" : "Nyugati végállomás", _elapsed));
+        Log($"{number}: rendkívüli menet rögzítve, a nyílt vonalon vár a belépésre.", "info");
+        SystemMessage = $"{number} felvéve a várakozási sorba. Csak szabad bevezető szakaszra lép be.";
         ProcessWaitingTrains();
     }
 
     private void CreateTrain(string number, string destination, TrainType type, Driver driver, int direction)
     {
-        var train = new Train(number, destination, type, driver, direction, direction > 0 ? 95 : 1090);
+        double start = SafetyEnabled
+            ? direction > 0 ? 95 : 1090
+            : direction > 0 ? -150 : 1340;
+        var train = new Train(number, destination, type, driver, direction, start, hardcore: !SafetyEnabled);
         driver.AssignedTrain = number;
-        driver.RadioStatus = UiLanguage.Text("Bejelentkezett, közlekedési engedélyre vár", "Checked in and waiting for movement authority");
+        driver.RadioStatus = "Bejelentkezett, közlekedési engedélyre vár";
         Trains.Add(train);
         SelectedTrain ??= train;
         Raise(nameof(ActiveCount));
         RefreshSectionIndicators();
-        string origin = direction > 0 ? UiLanguage.Text("nyugatról", "the west") : UiLanguage.Text("keletről", "the east");
-        Log(UiLanguage.IsEnglish
-            ? $"{number} ({train.KindText}) entered from {origin}. Driver: {driver.Name}."
-            : $"{number} ({train.KindText}) belépett {origin}. Vezető: {driver.Name}.", "success");
+        Log($"{number} ({train.KindText}) belépett {(direction > 0 ? "nyugatról" : "keletről")}. Vezető: {driver.Name}.", "success");
     }
 
     public void SetSignal(Signal? signal, bool green)
     {
         if (signal == null) return;
         if (signal.IsGreen == green) return;
-        if (green && SafetyEnabled && !CanClearSignal(signal, out string reason))
+        if (SafetyEnabled)
         {
-            Log((UiLanguage.IsEnglish ? $"{signal.Code}: cannot clear signal. {reason}" : $"{signal.Code}: szabad jelzés elutasítva. {reason}"), "warning");
-            SystemMessage = (UiLanguage.IsEnglish ? $"Cannot set route: {reason}" : $"Vágányút nem állítható: {reason}");
+            if (green && !CanClearSignal(signal, out string arcadeReason))
+            {
+                Log($"{signal.Code}: szabad jelzés elutasítva. {arcadeReason}", "warning");
+                SystemMessage = $"Vágányút nem állítható: {arcadeReason}";
+                return;
+            }
+
+            signal.IsGreen = green;
+            UpdateTurnoutLocks();
+            RefreshSectionIndicators();
+            if (green)
+            {
+                Log($"{signal.Code} szabadra állítva → {DestinationFor(signal)}.", "success");
+                SystemMessage = $"{signal.Code}: SZABAD. A vágányút ellenőrzött.";
+            }
+            else
+            {
+                Log($"{signal.Code}: MEGÁLLJ jelzés.");
+                SystemMessage = $"{signal.Code} vörösre állítva.";
+            }
+            RefreshRouteSummary();
+            return;
+        }
+
+        if (green && !_pendingRoutes.ContainsKey(signal.Code))
+        {
+            SystemMessage = $"{signal.Code}: szabad jelzés csak kijelölt és ellenőrzött vágányút után kérhető.";
+            Log($"{signal.Code}: közvetlen szabadra állítás elutasítva; előbb Start–Cél vágányutat kell beállítani.", "warning");
+            return;
+        }
+        if (green && !CanClearSignal(signal, out string reason))
+        {
+            Log($"{signal.Code}: a vágányút nem állítható be. {reason}", "warning");
+            SystemMessage = $"Vágányút-kérés elutasítva: {reason}";
             return;
         }
         signal.IsGreen = green;
@@ -363,16 +576,324 @@ public sealed class DispatchEngine : BindableBase
         RefreshSectionIndicators();
         if (green)
         {
-            Log((UiLanguage.IsEnglish ? $"{signal.Code} cleared → {SectionName(DestinationFor(signal))}." : $"{signal.Code} szabadra állítva → {DestinationFor(signal)}."), SafetyEnabled ? "success" : "danger");
-            SystemMessage = UiLanguage.IsEnglish
-                ? $"{signal.Code}: CLEAR. Route {(SafetyEnabled ? "checked" : "UNCHECKED")}!"
-                : $"{signal.Code}: SZABAD. A vágányút {(SafetyEnabled ? "ellenőrzött" : "NEM ELLENŐRZÖTT")}!";
+            Log($"{signal.Code}: szabad jelzés. {DestinationFor(signal)}.", SafetyEnabled ? "success" : "info");
+            SystemMessage = SafetyEnabled
+                ? $"{signal.Code}: szabad jelzés, ellenőrzött vágányút ({DestinationFor(signal)})."
+                : $"{signal.Code}: szabad jelzés kiadva. {DestinationFor(signal)}. Kézi ellenőrzés.";
         }
         else
         {
-            Log((UiLanguage.IsEnglish ? $"{signal.Code}: STOP aspect." : $"{signal.Code}: MEGÁLLJ jelzés."));
-            SystemMessage = (UiLanguage.IsEnglish ? $"{signal.Code} set to stop." : $"{signal.Code} vörösre állítva.");
+            Log($"{signal.Code}: Jelző Megállj! parancs végrehajtva. A vágányút lezárása külön marad.");
+            SystemMessage = $"{signal.Code}: Megállj! A vágányút lezárása külön művelet.";
         }
+        RefreshRouteSummary();
+    }
+
+    public bool CanStartRouteAt(Signal? signal) => signal != null &&
+        (signal.Code is "N-BE" or "K-BE" or "V1-K" or "V2-K" or "V1-N" or "V2-N") &&
+        !signal.IsGreen && !_routeReservations.ContainsKey(signal.Code);
+
+    public bool CanUseAsRouteDestination(Signal? destination) => RouteStartSignal != null &&
+        destination != null && SelectedRouteDestinationCode == null &&
+        TryCreateRoutePlan(RouteStartSignal, destination.Code, out _, out _);
+
+    public bool CanUseAsLineExit(LineExit? lineExit) => RouteStartSignal != null &&
+        lineExit != null && SelectedRouteDestinationCode == null &&
+        TryCreateRoutePlan(RouteStartSignal, lineExit.Code, out _, out _);
+
+    public void SelectSignalOnMap(Signal? signal)
+    {
+        if (signal == null) return;
+        SelectedSignal = signal;
+
+        if (RouteStartSignal == null || SelectedRouteDestinationCode != null)
+        {
+            if (CanStartRouteAt(signal))
+            {
+                SetRouteStart(signal);
+                return;
+            }
+            SystemMessage = $"{signal.Code}: ez a jelző most nem választható vágányút-kezdőpontnak.";
+            return;
+        }
+
+        if (signal == RouteStartSignal)
+        {
+            CancelRouteStart();
+            return;
+        }
+
+        if (CanUseAsRouteDestination(signal))
+        {
+            SelectRouteDestination(signal.Code);
+            return;
+        }
+
+        if (CanStartRouteAt(signal))
+        {
+            SetRouteStart(signal);
+            return;
+        }
+
+        SystemMessage = $"{signal.Code}: nem választható cél ehhez a kezdőponthoz. Kattints egy kékkel kiemelt célra.";
+    }
+
+    public void SelectLineExitOnMap(LineExit? lineExit)
+    {
+        if (lineExit == null) return;
+        if (!CanUseAsLineExit(lineExit))
+        {
+            SystemMessage = RouteStartSignal == null
+                ? "Előbb kattints egy kijárati jelzőre a vágányrajzon."
+                : $"{lineExit.Code}: ez a vonali kijárat nem érhető el a kijelölt kezdőpontból.";
+            return;
+        }
+        SelectRouteDestination(lineExit.Code);
+    }
+
+    private void SelectRouteDestination(string destinationCode)
+    {
+        SelectedRouteDestinationCode = destinationCode;
+        IsRouteCommandArmed = false;
+        SystemMessage = $"{RouteStartSignal!.Code} → {destinationCode}: cél kiválasztva. Válassz vágányút-parancsot a jobb felső részen.";
+    }
+
+    public bool SetRouteStart(Signal? signal)
+    {
+        if (!CanStartRouteAt(signal))
+        {
+            SystemMessage = "Startként csak Megállj! állású, másik vágányútban nem érintett jelző választható.";
+            return false;
+        }
+
+        RouteStartSignal = signal;
+        SelectedRouteDestinationCode = null;
+        IsRouteCommandArmed = false;
+        SelectedSignal = signal;
+        Log($"{signal!.Code}: a vágányút kezdőpontja kijelölve.", "info");
+        SystemMessage = $"{signal.Code}: kezdőpont kijelölve. A választható célok kéken kiemelve.";
+        return true;
+    }
+
+    public void CancelRouteStart()
+    {
+        RouteStartSignal = null;
+        SelectedRouteDestinationCode = null;
+        IsRouteCommandArmed = false;
+        SystemMessage = "A vágányút kijelölése törölve.";
+    }
+
+    public bool HasRouteFor(Signal? signal) => signal != null &&
+        (_routeReservations.ContainsKey(signal.Code) || _routeDestinations.ContainsValue(signal.Code));
+
+    public void PrepareTrainRouteCommand()
+    {
+        if (!HasSelectedRoute)
+        {
+            SystemMessage = "Előbb jelölj ki kezdőpontot és célpontot a vágányrajzon.";
+            return;
+        }
+        IsRouteCommandArmed = true;
+        SystemMessage = $"{SelectedRouteSummary}: vágányút-parancs előkészítve. Küldd el a jobb felső parancsterületről.";
+    }
+
+    public bool SendTrainRouteCommand()
+    {
+        if (!IsRouteCommandArmed || RouteStartSignal == null || SelectedRouteDestinationCode == null)
+        {
+            SystemMessage = "Nincs elküldésre előkészített vágányút-parancs.";
+            return false;
+        }
+        if (!RequestRoute(RouteStartSignal, SelectedRouteDestinationCode)) return false;
+
+        RouteStartSignal = null;
+        SelectedRouteDestinationCode = null;
+        IsRouteCommandArmed = false;
+        UpdateRouteRoles();
+        RefreshRouteSummary();
+        return true;
+    }
+
+    public void CancelSelectedRouteCommand()
+    {
+        CancelRouteStart();
+    }
+
+    private bool RequestRoute(Signal start, string destinationCode)
+    {
+        if (!TryCreateRoutePlan(start, destinationCode, out PendingRoute? plan, out string reason))
+        {
+            SystemMessage = reason;
+            Log($"{start.Code}: vágányút-parancs elutasítva. {reason}", "warning");
+            return false;
+        }
+        PendingRoute routePlan = plan!;
+
+        HashSet<string> requestedSections = routePlan.RouteSections.ToHashSet(StringComparer.Ordinal);
+        var conflictingRoute = _routeLockedSections.FirstOrDefault(route =>
+            route.Value.Overlaps(requestedSections));
+        if (!string.IsNullOrEmpty(conflictingRoute.Key))
+        {
+            string blockedSections = string.Join(", ", conflictingRoute.Value.Intersect(requestedSections));
+            SystemMessage = $"A kért vágányút szakaszai már le vannak zárva: {blockedSections}.";
+            Log($"{start.Code} → {destinationCode}: vágányút elutasítva, közös lezárt szakasz: {blockedSections}.", "warning");
+            return false;
+        }
+
+        UpdateTurnoutLocks();
+        if (routePlan.Turnout is { } turnout && (turnout.IsLocked || turnout.IsMoving))
+        {
+            SystemMessage = $"{turnout.Code}: a váltókörzet lezárt, foglalt vagy éppen állítás alatt van.";
+            Log($"{start.Code} → {destinationCode}: vágányút elutasítva, {turnout.Code} nem állítható.", "warning");
+            return false;
+        }
+
+        if (routePlan.Turnout is { } point && point.Track != routePlan.TargetTrack)
+        {
+            if (!point.BeginMovement(routePlan.TargetTrack))
+            {
+                SystemMessage = $"{point.Code}: a kért vágányút váltója nem indítható.";
+                return false;
+            }
+            _turnoutMoveRemaining[point] = TurnoutTravelSeconds;
+            Log($"{point.Code}: vágányút miatt állítás indul: {point.RouteText} helyett {(routePlan.TargetTrack == 0 ? "egyenes" : "kitérő")}.", "info");
+        }
+
+        _routeReservations[start.Code] = routePlan.Section;
+        _routeDestinations[start.Code] = destinationCode;
+        _routeTracks[start.Code] = routePlan.Track;
+        _pendingRoutes[start.Code] = routePlan;
+        _routeLockedSections[start.Code] = requestedSections;
+        UpdateTurnoutLocks();
+        UpdateRouteRoles();
+        RefreshSectionIndicators();
+        RefreshRouteSummary();
+        Log($"{start.Code} → {destinationCode}: vonatvágányút-parancs elküldve.", "info");
+        SystemMessage = $"{start.Code} → {destinationCode}: út felépítése folyamatban. A váltóállás és a szakaszszabadság ellenőrzése következik.";
+        ProgressPendingRoutes();
+        return true;
+    }
+
+    private bool TryCreateRoutePlan(Signal start, string destinationCode, out PendingRoute? plan, out string reason)
+    {
+        plan = null;
+        if (destinationCode == start.Code)
+        {
+            reason = "A célpont nem választható.";
+            return false;
+        }
+
+        if (start.Code == "N-BE" && (destinationCode is "V1-K" or "V2-K"))
+        {
+            int track = Signals.First(signal => signal.Code == destinationCode).Track;
+            plan = new PendingRoute(start, destinationCode, WestTurnout, track,
+                track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2", track, true,
+                track == 0 ? ["S1", "S2", "S3"] : ["S1", "S4", "S5"]);
+        }
+        else if (start.Code == "K-BE" && (destinationCode is "V1-N" or "V2-N"))
+        {
+            int track = Signals.First(signal => signal.Code == destinationCode).Track;
+            plan = new PendingRoute(start, destinationCode, EastTurnout, track,
+                track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2", track, true,
+                track == 0 ? ["S6", "S3", "S2"] : ["S6", "S5", "S4"]);
+        }
+        else if ((start.Code is "V1-K" or "V2-K") && destinationCode == "KE-KI")
+            plan = new PendingRoute(start, destinationCode, EastTurnout, start.Track,
+                "KELET", start.Track, false, ["S6", "S7"]);
+        else if ((start.Code is "V1-N" or "V2-N") && destinationCode == "NY-KI")
+            plan = new PendingRoute(start, destinationCode, WestTurnout, start.Track,
+                "NYUGAT", start.Track, false, ["S1", "S0"]);
+
+        if (plan == null)
+        {
+            reason = $"A(z) {start.Code} jelzőtől a(z) {destinationCode} célpontig nincs érvényes vágányút.";
+            return false;
+        }
+
+        reason = "";
+        return true;
+    }
+
+    private void ProgressPendingRoutes()
+    {
+        foreach (var (code, route) in _pendingRoutes.ToList())
+        {
+            if (route.Turnout is { } point && (point.IsMoving || point.Track != route.TargetTrack)) continue;
+            if (IsBusy(route.Section) ||
+                (route.RequiresClearTrack && IsBusy(route.Track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2"))) continue;
+            if (!CanClearSignal(route.Start, out string reason))
+            {
+                if (!string.IsNullOrEmpty(reason)) SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {reason}";
+                continue;
+            }
+
+            SetSignal(route.Start, true);
+            if (route.Start.IsGreen) _pendingRoutes.Remove(code);
+        }
+        UpdateRouteRoles();
+        RefreshRouteSummary();
+    }
+
+    private void UpdateRouteRoles()
+    {
+        foreach (var signal in Signals) signal.RouteRole = "";
+        if (RouteStartSignal != null) RouteStartSignal.RouteRole = "START";
+        foreach (var (startCode, destinationCode) in _routeDestinations)
+        {
+            Signal? start = Signals.FirstOrDefault(signal => signal.Code == startCode);
+            if (start != null) start.RouteRole = "ÚTVONAL";
+            Signal? destination = Signals.FirstOrDefault(signal => signal.Code == destinationCode);
+            if (destination != null) destination.RouteRole = "CÉL";
+        }
+    }
+
+    private void RefreshRouteSummary()
+    {
+        if (RouteStartSignal != null)
+        {
+            RouteSummary = SelectedRouteDestinationCode == null
+                ? $"KEZDŐPONT: {RouteStartSignal.Code}  →  válassz kéken jelölt célpontot"
+                : $"KIJELÖLT VÁGÁNYÚT: {RouteStartSignal.Code}  →  {SelectedRouteDestinationCode}";
+            return;
+        }
+
+        if (_routeReservations.Count == 0)
+        {
+            RouteSummary = "NINCS KIJELÖLT VÁGÁNYÚT";
+            return;
+        }
+
+        RouteSummary = string.Join("    |    ", _routeReservations.Select(route =>
+        {
+            string destination = _routeDestinations.GetValueOrDefault(route.Key, "?");
+            string state = _routeTrains.ContainsKey(route.Key)
+                ? "VONAT A MENETBEN"
+                : _pendingRoutes.ContainsKey(route.Key)
+                    ? "BEÁLLÍTÁS FOLYAMATBAN"
+                    : Signals.FirstOrDefault(signal => signal.Code == route.Key)?.IsGreen == true
+                    ? "LEZÁRVA / JELZŐ SZABAD"
+                    : "LEZÁRVA / MEGÁLLJ";
+            return $"{route.Key} → {destination}   {state}";
+        }));
+    }
+
+    private void AdvanceTurnoutMovements(double dt)
+    {
+        foreach (var (turnout, remaining) in _turnoutMoveRemaining.ToList())
+        {
+            double next = remaining - dt;
+            if (next > 0)
+            {
+                _turnoutMoveRemaining[turnout] = next;
+                continue;
+            }
+
+            turnout.ConfirmMovement();
+            _turnoutMoveRemaining.Remove(turnout);
+            Log($"{turnout.Code}: végállás igazolva, {turnout.RouteText}.", "success");
+            SystemMessage = $"{turnout.Code}: az új váltóállás visszajelentve: {turnout.RouteText}.";
+        }
+        UpdateTurnoutLocks();
     }
 
     private bool CanClearSignal(Signal signal, out string reason)
@@ -383,34 +904,71 @@ public sealed class DispatchEngine : BindableBase
             Turnout point = signal.Direction > 0 ? EastTurnout : WestTurnout;
             if (point.Track != signal.Track)
             {
-                reason = (UiLanguage.IsEnglish ? $"Points {point.Code} are not set for track {signal.Track + 1}." : $"{point.Code} váltó nem a {signal.Track + 1}. vágányra áll.");
+                reason = $"{point.Code} váltó nem a {signal.Track + 1}. vágányra áll.";
                 return false;
             }
         }
 
         if (Trains.Any(t => Occupies(t, destination) || t.PendingSection == destination))
         {
-            reason = (UiLanguage.IsEnglish ? $"Section {SectionName(destination)} is occupied or reserved." : $"{destination} szakasz foglalt vagy foglalás alatt áll.");
+            reason = $"{destination} szakasz foglalt vagy foglalás alatt áll.";
             return false;
         }
 
-        if (Signals.Any(s => s != signal && s.IsGreen && DestinationFor(s) == destination))
+        bool destinationAlreadySet = SafetyEnabled
+            ? Signals.Any(other => other != signal && other.IsGreen && DestinationFor(other) == destination)
+            : _routeReservations.Any(route => route.Key != signal.Code && route.Value == destination);
+        if (destinationAlreadySet)
         {
-            reason = UiLanguage.Text("Másik szabad jelző ugyanarra a szakaszra vezet.", "Another cleared signal leads to the same section.");
+            reason = SafetyEnabled
+                ? "Másik szabad jelző ugyanarra a szakaszra vezet."
+                : "Másik menet vágányútja már le van zárva erre a szakaszra.";
             return false;
         }
         reason = "";
         return true;
     }
 
-    private static string SectionName(string section) => section switch
+    private static bool IsApproaching(Train train, Signal signal)
     {
-        "NYUGAT" => UiLanguage.Text("NYUGAT", "WEST"),
-        "KELET" => UiLanguage.Text("KELET", "EAST"),
-        "VÁGÁNY 1" => UiLanguage.Text("VÁGÁNY 1", "TRACK 1"),
-        "VÁGÁNY 2" => UiLanguage.Text("VÁGÁNY 2", "TRACK 2"),
-        _ => UiLanguage.Text("ISMERETLEN", "UNKNOWN")
-    };
+        if (train.Crashed || train.Direction != signal.Direction) return false;
+        double distance = train.Direction * (signal.Position - train.X);
+        return distance >= 0 && distance <= 600;
+    }
+
+    public void ReleaseRoute(Signal? signal)
+    {
+        if (signal == null) return;
+        string? startCode = _routeReservations.ContainsKey(signal.Code)
+            ? signal.Code
+            : _routeDestinations.FirstOrDefault(route => route.Value == signal.Code).Key;
+        if (string.IsNullOrEmpty(startCode) || !_routeReservations.TryGetValue(startCode, out string? section)) return;
+
+        Signal? start = Signals.FirstOrDefault(candidate => candidate.Code == startCode);
+        bool pending = _pendingRoutes.ContainsKey(startCode);
+        if (start == null) return;
+        if (start.IsGreen || Trains.Any(train => IsApproaching(train, start)) ||
+            (!pending && IsBusy(section)))
+        {
+            SystemMessage = $"{start.Code}: a vágányút még nem oldható fel; vonat közelít, a jelző szabad vagy a szakasz foglalt.";
+            Log($"{start.Code}: vágányútoldás elutasítva, a menet még veszélyeztetett.", "warning");
+            return;
+        }
+
+        string destinationCode = _routeDestinations.GetValueOrDefault(startCode, "?");
+        _pendingRoutes.Remove(startCode);
+        _routeReservations.Remove(startCode);
+        _routeDestinations.Remove(startCode);
+        _routeTracks.Remove(startCode);
+        _routeLockedSections.Remove(startCode);
+        _routeTrains.Remove(startCode);
+        UpdateTurnoutLocks();
+        UpdateRouteRoles();
+        RefreshSectionIndicators();
+        RefreshRouteSummary();
+        SystemMessage = $"{start.Code} → {destinationCode}: vágányút felszabadult.";
+        Log($"{start.Code} → {destinationCode}: vágányút felszabadult.");
+    }
 
     private string DestinationFor(Signal s) => s.Code switch
     {
@@ -423,7 +981,7 @@ public sealed class DispatchEngine : BindableBase
 
     private static bool Occupies(Train t, string section)
     {
-        double tail = t.X - t.Direction * Train.Length;
+        double tail = t.X - t.Direction * t.Length;
         double min = Math.Min(t.X, tail);
         double max = Math.Max(t.X, tail);
         return section switch
@@ -436,30 +994,104 @@ public sealed class DispatchEngine : BindableBase
         };
     }
 
+    private static bool Occupies(Train train, TrackSection section)
+    {
+        if (section.Track.HasValue && train.Track != section.Track.Value) return false;
+        double tail = train.X - train.Direction * train.Length;
+        double min = Math.Min(train.X, tail);
+        double max = Math.Max(train.X, tail);
+        return min < section.EndPosition && max > section.StartPosition;
+    }
+
+    private void UpdateActiveRouteProgress()
+    {
+        bool changed = false;
+        foreach (var (startCode, train) in _routeTrains.ToList())
+        {
+            if (!_routeLockedSections.TryGetValue(startCode, out HashSet<string>? lockedSections)) continue;
+            foreach (string sectionCode in lockedSections.ToList())
+            {
+                TrackSection? section = TrackSections.FirstOrDefault(item => item.Code == sectionCode);
+                if (section == null) continue;
+
+                bool tailCleared = train.Direction > 0
+                    ? train.X - train.Length >= section.EndPosition
+                    : train.X + train.Length <= section.StartPosition;
+                if (tailCleared) changed |= lockedSections.Remove(sectionCode);
+            }
+
+            if (lockedSections.Count != 0) continue;
+            _routeLockedSections.Remove(startCode);
+            _routeReservations.Remove(startCode);
+            _routeDestinations.Remove(startCode);
+            _routeTracks.Remove(startCode);
+            _pendingRoutes.Remove(startCode);
+            _routeTrains.Remove(startCode);
+            changed = true;
+        }
+
+        if (!changed) return;
+        UpdateTurnoutLocks();
+        UpdateRouteRoles();
+        RefreshRouteSummary();
+        RefreshSectionIndicators();
+    }
+
     public void ToggleTurnout(Turnout? point)
     {
         if (point == null) return;
         UpdateTurnoutLocks();
-        if (point.IsLocked && SafetyEnabled)
+        if (SafetyEnabled)
         {
-            Log((UiLanguage.IsEnglish ? $"Cannot switch points {point.Code}: route locked or train passing!" : $"{point.Code} váltó állítása tiltva: lezárt vágányút vagy áthaladó vonat!"), "warning");
-            SystemMessage = (UiLanguage.IsEnglish ? $"Points {point.Code} are locked while occupied or reserved by a route." : $"{point.Code} lezárva, amíg vonat tartózkodik rajta vagy vágányút foglalja.");
+            if (point.IsLocked)
+            {
+                Log($"{point.Code} váltó állítása tiltva: lezárt vágányút vagy áthaladó vonat!", "warning");
+                SystemMessage = $"{point.Code} lezárva, amíg vonat tartózkodik rajta vagy vágányút foglalja.";
+                return;
+            }
+            point.Track = 1 - point.Track;
+            Log($"{point.Code} váltó átállítva: {point.RouteText}.", "success");
+            SystemMessage = $"{point.Code}: {point.RouteText}.";
+            UpdateTurnoutLocks();
             return;
         }
-        point.Track = 1 - point.Track;
-        Log((UiLanguage.IsEnglish ? $"Points {point.Code} switched: {point.RouteText}." : $"{point.Code} váltó átállítva: {point.RouteText}."), SafetyEnabled ? "success" : "danger");
-        SystemMessage = $"{point.Code}: {point.RouteText}.";
+
+        if (point.IsLocked || point.IsMoving)
+        {
+            Log($"{point.Code} váltó állítása tiltva: lezárt vágányút, foglaltság vagy folyamatban lévő állítás!", "warning");
+            SystemMessage = $"{point.Code}: a váltó lezárt, foglalt vagy még állítás alatt van.";
+            return;
+        }
+        if (!point.BeginMovement(1 - point.Track)) return;
+        _turnoutMoveRemaining[point] = TurnoutTravelSeconds;
+        Log($"{point.Code}: egyedi Állítás parancs kiadva. {point.StateText}.", "info");
+        SystemMessage = $"{point.Code}: az állítási parancs elindult; az új végállás még nincs visszaigazolva.";
         UpdateTurnoutLocks();
     }
 
     private void UpdateTurnoutLocks()
     {
+        if (SafetyEnabled)
+        {
+            WestTurnout.IsLocked = Signals.Any(signal => signal.IsGreen &&
+                    (signal.Code == "N-BE" || signal.Code.EndsWith("-N")))
+                || Trains.Any(train => !train.Crashed && train.Track >= 0 &&
+                    (train.Direction > 0 ? train.X > 260 && train.X < 510 : train.X > 245 && train.X < 430));
+            EastTurnout.IsLocked = Signals.Any(signal => signal.IsGreen &&
+                    (signal.Code == "K-BE" || signal.Code.EndsWith("-K")))
+                || Trains.Any(train => !train.Crashed && train.Track >= 0 &&
+                    (train.Direction < 0 ? train.X > 665 && train.X < 960 : train.X > 745 && train.X < 910));
+            return;
+        }
+
         // A kijárati jelző előtt álló vonat még nem zárja le a kitérőt:
         // így a forgalmista ekkor is be tudja állítani a megfelelő kijárati vágányutat.
-        WestTurnout.IsLocked = Signals.Any(s => s.IsGreen && (s.Code == "N-BE" || s.Code.EndsWith("-N")))
+        WestTurnout.IsLocked = WestTurnout.IsMoving ||
+            _routeLockedSections.Values.Any(locked => locked.Contains("S1"))
             || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
                 (t.Direction > 0 ? t.X > 260 && t.X < 510 : t.X > 245 && t.X < 430));
-        EastTurnout.IsLocked = Signals.Any(s => s.IsGreen && (s.Code == "K-BE" || s.Code.EndsWith("-K")))
+        EastTurnout.IsLocked = EastTurnout.IsMoving ||
+            _routeLockedSections.Values.Any(locked => locked.Contains("S6"))
             || Trains.Any(t => !t.Crashed && t.Track >= 0 &&
                 (t.Direction < 0 ? t.X > 665 && t.X < 960 : t.X > 745 && t.X < 910));
     }
@@ -468,8 +1100,8 @@ public sealed class DispatchEngine : BindableBase
     {
         if (SelectedTrain is not { Crashed: false } t) return;
         t.ManualHold = true;
-        t.Driver.RadioStatus = UiLanguage.Text("Forgalmi utasítás: megállás", "Dispatch instruction: stop");
-        Log((UiLanguage.IsEnglish ? $"{t.Number}: driver instructed to STOP." : $"{t.Number}: mozdonyvezetőnek MEGÁLLÁS utasítás küldve."), "warning");
+        t.Driver.RadioStatus = "Forgalmi utasítás: megállás";
+        Log($"{t.Number}: mozdonyvezetőnek MEGÁLLÁS utasítás küldve.", "warning");
     }
 
     public void ResumeSelected()
@@ -477,30 +1109,38 @@ public sealed class DispatchEngine : BindableBase
         if (SelectedTrain is not { Crashed: false } t) return;
         t.ManualHold = false;
         t.Emergency = false;
-        t.Driver.RadioStatus = UiLanguage.Text("Indulás engedélyezve, jelzőket figyeli", "Cleared to depart, observing signals");
-        Log((UiLanguage.IsEnglish ? $"{t.Number}: driver cleared to DEPART." : $"{t.Number}: mozdonyvezető részére INDULÁS utasítás kiadva."), "success");
+        t.Driver.RadioStatus = "Indulás engedélyezve, jelzőket figyeli";
+        Log($"{t.Number}: mozdonyvezető részére INDULÁS utasítás kiadva.", "success");
     }
 
     public void EmergencySelected()
     {
         if (SelectedTrain is not { Crashed: false } t) return;
-        t.Speed = 0;
+        if (SafetyEnabled)
+        {
+            t.Speed = 0;
+            t.ManualHold = true;
+            t.Emergency = true;
+            t.Status = "VÉSZFÉK";
+            t.Driver.RadioStatus = "VÉSZFÉKEZÉS VÉGREHAJTVA";
+            Log($"{t.Number}: VÉSZFÉK!", "danger");
+            return;
+        }
         t.ManualHold = true;
         t.Emergency = true;
-        t.Status = UiLanguage.Text("VÉSZFÉK", "EMERGENCY BRAKE");
-        t.Driver.RadioStatus = UiLanguage.Text("VÉSZFÉKEZÉS VÉGREHAJTVA", "EMERGENCY BRAKE APPLIED");
-        Log((UiLanguage.IsEnglish ? $"{t.Number}: EMERGENCY BRAKE!" : $"{t.Number}: VÉSZFÉK!"), "danger");
+        t.Status = "Vészfékezés alatt";
+        t.Driver.RadioStatus = "Vészfékezés elrendelve";
+        Log($"{t.Number}: vészfékezés elrendelve.", "danger");
     }
-
     public void PassRedSelected()
     {
         if (SelectedTrain is not { Crashed: false } t) return;
         t.IgnoreNextRed = true;
         t.ManualHold = false;
         t.Emergency = false;
-        t.Driver.RadioStatus = UiLanguage.Text("VESZÉLYES PARANCS: következő jelző figyelmen kívül", "UNSAFE INSTRUCTION: ignore the next signal");
-        Log((UiLanguage.IsEnglish ? $"{t.Number}: UNSAFE instruction! The next red signal may be passed." : $"{t.Number}: VESZÉLYES utasítás! Következő vörös jelző meghaladható."), "danger");
-        SystemMessage = UiLanguage.Text("Veszélyes utasítás kiadva. Ütközés következhet be!", "Unsafe instruction issued. A collision may occur!");
+        t.Driver.RadioStatus = "VESZÉLYES PARANCS: következő jelző figyelmen kívül";
+        Log($"{t.Number}: VESZÉLYES utasítás! Következő vörös jelző meghaladható.", "danger");
+        SystemMessage = "Veszélyes utasítás kiadva. Ütközés következhet be!";
     }
 
     private Signal? NextSignal(Train t)
@@ -521,14 +1161,23 @@ public sealed class DispatchEngine : BindableBase
     private void MoveTrain(Train train, double dt)
     {
         if (train.Crashed) return;
+        if (SafetyEnabled)
+        {
+            MoveArcadeTrain(train, dt);
+            return;
+        }
+
         Signal? next = NextSignal(train);
         double target = train.MaxSpeed;
         bool waitingAtRed = false;
-        double braking = 80 * train.Driver.BrakeFactor;
+        // A sebesség km/h-ban, a vágányhálózat koordinátája kb. 1,27 m/pixel.
+        const double coordinateScale = 1000.0 / 3600.0 / 1.27;
+        double brakingRate = (train.Emergency ? 4.5 : 2.5) * train.Driver.BrakeFactor;
+        double brakingDistanceFactor = brakingRate / coordinateScale;
         if (next != null && !next.IsGreen && !train.IgnoreNextRed)
         {
             double remaining = train.Direction * (next.Position - train.X) - 18;
-            target = Math.Min(target, Math.Sqrt(2 * braking * Math.Max(0, remaining)));
+            target = Math.Min(target, Math.Sqrt(2 * brakingDistanceFactor * Math.Max(0, remaining)));
             waitingAtRed = remaining < 22;
         }
         if (train.ManualHold) target = 0;
@@ -539,19 +1188,19 @@ public sealed class DispatchEngine : BindableBase
             foreach (var other in Trains)
             {
                 if (other == train || other.Crashed || other.Direction != train.Direction) continue;
-                double gap = train.Direction * (other.X - train.X) - Train.Length - 19;
-                if (gap < -Train.Length || gap > 230) continue;
+                double gap = train.Direction * (other.X - train.X) - train.Length - 95;
+                if (gap < -train.Length || gap > 600) continue;
                 if (Math.Abs(other.CenterY - train.CenterY) > 28 &&
                     train.X > 415 && train.X < 740 && other.X > 415 && other.X < 740) continue;
-                target = Math.Min(target, Math.Sqrt(2 * braking * Math.Max(0, gap)));
+                target = Math.Min(target, Math.Sqrt(2 * brakingDistanceFactor * Math.Max(0, gap)));
             }
         }
 
-        double acceleration = train.Type == TrainType.Teher ? 24 : 36;
-        double delta = target > train.Speed ? acceleration * dt : braking * dt;
+        double acceleration = train.Type == TrainType.Teher ? 0.75 : 1.8;
+        double delta = target > train.Speed ? acceleration * dt : brakingRate * dt;
         train.Speed = MoveTowards(train.Speed, target, delta);
         double oldX = train.X;
-        double newX = oldX + train.Direction * train.Speed * dt;
+        double newX = oldX + train.Direction * train.Speed * coordinateScale * dt;
 
         // Matematikai védőkorlát: vörös jelző előtt ne csússzon át a vonat.
         if (next != null && !next.IsGreen && !train.IgnoreNextRed)
@@ -573,11 +1222,67 @@ public sealed class DispatchEngine : BindableBase
             train.PendingSection = null;
 
         train.UpdateLayout();
-        RefreshSectionIndicators();
-        string state = train.ManualHold ? (train.Emergency ? UiLanguage.Text("Vészfékezve", "Emergency brake applied") : UiLanguage.Text("Forgalmi utasításra áll", "Stopped by dispatch"))
-            : waitingAtRed && train.Speed < 5 ? UiLanguage.Text("Vörös jelzőnél vár", "Waiting at a red signal") : UiLanguage.Text("Menetben", "In motion");
+        string state = train.ManualHold ? (train.Emergency ? "Vészfékezve" : "Forgalmi utasításra áll")
+            : waitingAtRed && train.Speed < 5 ? "Vörös jelzőnél vár" : "Menetben";
         train.Status = state;
         train.Driver.RadioStatus = state;
+    }
+
+    private void MoveArcadeTrain(Train train, double dt)
+    {
+        Signal? next = NextSignal(train);
+        double target = train.MaxSpeed;
+        bool waitingAtRed = false;
+        double braking = 80 * train.Driver.BrakeFactor;
+        if (next != null && !next.IsGreen && !train.IgnoreNextRed)
+        {
+            double remaining = train.Direction * (next.Position - train.X) - 18;
+            target = Math.Min(target, Math.Sqrt(2 * braking * Math.Max(0, remaining)));
+            waitingAtRed = remaining < 22;
+        }
+        if (train.ManualHold) target = 0;
+
+        if (SafetyEnabled)
+        {
+            foreach (Train other in Trains)
+            {
+                if (other == train || other.Crashed || other.Direction != train.Direction) continue;
+                double gap = train.Direction * (other.X - train.X) - train.Length - 19;
+                if (gap < -train.Length || gap > 230) continue;
+                if (Math.Abs(other.CenterY - train.CenterY) > 28 &&
+                    train.X > 415 && train.X < 740 && other.X > 415 && other.X < 740) continue;
+                target = Math.Min(target, Math.Sqrt(2 * braking * Math.Max(0, gap)));
+            }
+        }
+
+        double acceleration = train.Type == TrainType.Teher ? 24 : 36;
+        double delta = target > train.Speed ? acceleration * dt : braking * dt;
+        train.Speed = MoveTowards(train.Speed, target, delta);
+        double oldX = train.X;
+        double newX = oldX + train.Direction * train.Speed * dt;
+
+        if (next != null && !next.IsGreen && !train.IgnoreNextRed)
+        {
+            double stop = next.Position - train.Direction * 18;
+            if ((train.Direction > 0 && newX > stop) || (train.Direction < 0 && newX < stop))
+            {
+                newX = stop;
+                train.Speed = 0;
+            }
+        }
+
+        train.X = newX;
+        if (next != null && train.Direction * (oldX - next.Position) < 0 &&
+            train.Direction * (newX - next.Position) >= 0)
+            PassSignal(train, next);
+
+        if (train.PendingSection != null && Occupies(train, train.PendingSection))
+            train.PendingSection = null;
+
+        train.UpdateLayout();
+        train.Status = train.ManualHold ? (train.Emergency ? "Vészfékezve" : "Forgalmi utasításra áll")
+            : waitingAtRed && train.Speed < 5 ? "Vörös jelzőnél vár" : "Menetben";
+        train.Driver.RadioStatus = train.Status;
     }
 
     private static double MoveTowards(double current, double target, double maxDelta)
@@ -591,18 +1296,26 @@ public sealed class DispatchEngine : BindableBase
         bool violated = !signal.IsGreen;
         if (violated)
         {
-            Log((UiLanguage.IsEnglish ? $"SIGNAL PASSED AT DANGER: {train.Number} passed red signal {signal.Code}!" : $"JELZŐMEGHALADÁS: {train.Number} átment a vörös {signal.Code} jelzőn!"), "danger");
+            Log($"JELZŐMEGHALADÁS: {train.Number} átment a vörös {signal.Code} jelzőn!", "danger");
             train.IgnoreNextRed = false;
         }
         else
         {
-            Log((UiLanguage.IsEnglish ? $"{train.Number} passed signal {signal.Code}." : $"{train.Number} elhaladt a {signal.Code} jelző mellett."), "success");
+            Log($"{train.Number} elhaladt a {signal.Code} jelző mellett.", "success");
             signal.IsGreen = false; // automatikus visszaállás a vonat elhaladása után
         }
         train.PendingSection = DestinationFor(signal);
+        if (!violated && _routeReservations.ContainsKey(signal.Code))
+        {
+            _routeTrains[signal.Code] = train;
+            _pendingRoutes.Remove(signal.Code);
+        }
         if (signal.Code == "N-BE") train.Track = WestTurnout.Track;
         if (signal.Code == "K-BE") train.Track = EastTurnout.Track;
         UpdateTurnoutLocks();
+        UpdateRouteRoles();
+        RefreshRouteSummary();
+        RefreshSectionIndicators();
     }
 
     private void DetectCollisions()
@@ -616,30 +1329,30 @@ public sealed class DispatchEngine : BindableBase
                 var second = Trains[j];
                 if (second.Crashed) continue;
                 if (Math.Abs(first.CenterY - second.CenterY) > 29) continue;
-                double a1 = Math.Min(first.X, first.X - first.Direction * Train.Length);
-                double a2 = Math.Max(first.X, first.X - first.Direction * Train.Length);
-                double b1 = Math.Min(second.X, second.X - second.Direction * Train.Length);
-                double b2 = Math.Max(second.X, second.X - second.Direction * Train.Length);
+                double a1 = Math.Min(first.X, first.X - first.Direction * first.Length);
+                double a2 = Math.Max(first.X, first.X - first.Direction * first.Length);
+                double b1 = Math.Min(second.X, second.X - second.Direction * second.Length);
+                double b2 = Math.Max(second.X, second.X - second.Direction * second.Length);
                 if (Math.Max(a1, b1) < Math.Min(a2, b2) - 6)
                 {
                     first.Crashed = second.Crashed = true;
                     first.Speed = second.Speed = 0;
-                    first.Status = second.Status = UiLanguage.Text("ÜTKÖZÖTT", "COLLIDED");
-                    first.Driver.RadioStatus = second.Driver.RadioStatus = UiLanguage.Text("BALESET – segítség szükséges", "ACCIDENT — assistance required");
+                    first.Status = second.Status = "ÜTKÖZÖTT";
+                    first.Driver.RadioStatus = second.Driver.RadioStatus = "BALESET – segítség szükséges";
                     CollisionCount++;
                     foreach (var signal in Signals) signal.IsGreen = false;
                     foreach (var train in Trains.Where(t => !t.Crashed))
                     {
                         train.ManualHold = true;
-                        train.Speed = 0;
+                        if (SafetyEnabled) train.Speed = 0; else train.Emergency = true;
                     }
                     var p1 = Timetable.FirstOrDefault(p => p.Number == first.Number);
                     var p2 = Timetable.FirstOrDefault(p => p.Number == second.Number);
-                    if (p1 != null) p1.Status = UiLanguage.Text("BALESET", "ACCIDENT");
-                    if (p2 != null) p2.Status = UiLanguage.Text("BALESET", "ACCIDENT");
-                    Log((UiLanguage.IsEnglish ? $"COLLISION! {first.Number} and {second.Number} collided. Traffic has stopped!" : $"ÜTKÖZÉS! {first.Number} és {second.Number} ütközött. A forgalom leállt!"), "danger");
-                    SystemMessage = (UiLanguage.IsEnglish ? $"ACCIDENT: {first.Number} + {second.Number}. Select Restart to begin a new shift." : $"BALESET: {first.Number} + {second.Number}. Indíts új szolgálatot az ÚJRAINDÍTÁS gombbal.");
-                    IsRunning = false;
+                    if (p1 != null) p1.Status = "BALESET";
+                    if (p2 != null) p2.Status = "BALESET";
+                    Log(SafetyEnabled ? $"ÜTKÖZÉS! {first.Number} és {second.Number} ütközött. A forgalom leállt!" : $"ÜTKÖZÉS! {first.Number} és {second.Number} ütközött. Jelzők megálljra; vészfékezés folyamatban.", "danger");
+                    SystemMessage = SafetyEnabled ? $"BALESET: {first.Number} + {second.Number}. Indíts új szolgálatot az ÚJRAINDÍTÁS gombbal." : $"BALESET: {first.Number} + {second.Number}. A jelzők megálljra álltak, a forgalom feltartóztatása folyamatban.";
+                    if (SafetyEnabled) IsRunning = false;
                     return;
                 }
             }
@@ -649,16 +1362,18 @@ public sealed class DispatchEngine : BindableBase
     private void CompleteDepartures()
     {
         foreach (var train in Trains.Where(t => !t.Crashed &&
-                     (t.Direction > 0 ? t.X > 1270 : t.X < -130)).ToList())
+                     (t.Direction > 0
+                         ? t.X > (SafetyEnabled ? 1270 : 1340)
+                         : t.X < (SafetyEnabled ? -130 : -135))).ToList())
         {
             train.Driver.AssignedTrain = "Szabad";
-            train.Driver.RadioStatus = UiLanguage.Text("Szolgálatra kész", "Ready for duty");
+            train.Driver.RadioStatus = "Szolgálatra kész";
             Trains.Remove(train);
             ArrivedCount++;
             if (SelectedTrain == train) SelectedTrain = Trains.FirstOrDefault();
             var plan = Timetable.FirstOrDefault(p => p.Number == train.Number);
-            if (plan != null) plan.Status = UiLanguage.Text("Teljesítve", "Completed");
-            Log((UiLanguage.IsEnglish ? $"{train.Number} left the station area. Run completed safely." : $"{train.Number} elhagyta az állomás térségét, menet rendben."), "success");
+            if (plan != null) plan.Status = "Teljesítve";
+            Log($"{train.Number} elhagyta az állomás térségét, menet rendben.", "success");
             Raise(nameof(ActiveCount));
         }
     }
@@ -669,3 +1384,5 @@ public sealed class DispatchEngine : BindableBase
         while (Journal.Count > 110) Journal.RemoveAt(Journal.Count - 1);
     }
 }
+
+

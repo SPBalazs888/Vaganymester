@@ -17,6 +17,9 @@ public sealed class Turnout : BindableBase
         {
             if (!Set(ref _track, value)) return;
             Raise(nameof(RouteText));
+            Raise(nameof(HardcoreRouteText));
+            Raise(nameof(StateText));
+            Raise(nameof(HardcoreConnectionGeometry));
             Raise(nameof(StraightBrush));
             Raise(nameof(BranchBrush));
         }
@@ -30,19 +33,92 @@ public sealed class Turnout : BindableBase
         {
             if (!Set(ref _isLocked, value)) return;
             Raise(nameof(LockText));
+            Raise(nameof(HardcoreLockText));
+            Raise(nameof(StateText));
         }
     }
 
-    public string RouteText => Track == 0 ? UiLanguage.Text("1. vágány (egyenes)", "Track 1 (straight)") : UiLanguage.Text("2. vágány (kitérő)", "Track 2 (diverging)");
-    public string LockText => IsLocked ? UiLanguage.Text("LEZÁRVA", "LOCKED") : UiLanguage.Text("ÁLLÍTHATÓ", "UNLOCKED");
+    private bool _isMoving;
+    public bool IsMoving
+    {
+        get => _isMoving;
+        private set
+        {
+            if (!Set(ref _isMoving, value)) return;
+            Raise(nameof(StateText));
+            Raise(nameof(LockText));
+            Raise(nameof(HardcoreLockText));
+        }
+    }
+
+    private bool _isHardcoreDisplay;
+    public bool IsHardcoreDisplay
+    {
+        get => _isHardcoreDisplay;
+        set => Set(ref _isHardcoreDisplay, value);
+    }
+
+    private bool _isSelectedOnMap;
+    public bool IsSelectedOnMap
+    {
+        get => _isSelectedOnMap;
+        set => Set(ref _isSelectedOnMap, value);
+    }
+
+    private int _targetTrack;
+    public int TargetTrack
+    {
+        get => _targetTrack;
+        private set
+        {
+            if (!Set(ref _targetTrack, value)) return;
+            Raise(nameof(StateText));
+        }
+    }
+
+    public string RouteText => Track == 0 ? "1. vágány (egyenes)" : "2. vágány (kitérő)";
+    public string HardcoreRouteText => Track == 0 ? "I. vágány / egyenes" : "II. vágány / kitérő";
+    public string StateText => IsMoving
+        ? $"ÁLLÍTÁS ALATT → {(TargetTrack == 0 ? "egyenes" : "kitérő")}"
+        : HardcoreRouteText;
+    public double HardcoreCanvasLeft => Code == "W1" ? 303 : 808;
+    public double HardcoreCanvasTop => 174;
+    public Geometry HardcoreConnectionGeometry => (Code, Track) switch
+    {
+        ("W1", 0) => Geometry.Parse("M 315,195 L 338,195"),
+        ("W1", _) => Geometry.Parse("M 315,195 L 325,195 L 342,218"),
+        ("W2", 0) => Geometry.Parse("M 822,195 L 840,195"),
+        _ => Geometry.Parse("M 840,195 L 830,195 L 818,218")
+    };
+    public string LockText => IsLocked ? "LEZÁRVA" : "ÁLLÍTHATÓ";
+    public string HardcoreLockText => IsMoving ? "ÁLLÍTÁS ALATT" : IsLocked ? "VÁGÁNYÚTBAN LEZÁRVA" : "ÁLLÍTHATÓ";
     public Brush StraightBrush => Track == 0 ? Brushes.MediumSpringGreen : Brushes.SlateGray;
     public Brush BranchBrush => Track == 1 ? Brushes.MediumSpringGreen : Brushes.SlateGray;
 
-    public Turnout(string code, string description, double canvasLeft, double canvasTop)
+    public bool BeginMovement(int targetTrack)
+    {
+        if (IsMoving || IsLocked || targetTrack is < 0 or > 1 || targetTrack == Track) return false;
+        TargetTrack = targetTrack;
+        IsMoving = true;
+        return true;
+    }
+
+    public void ConfirmMovement()
+    {
+        if (!IsMoving) return;
+        Track = TargetTrack;
+        IsMoving = false;
+    }
+
+    public Turnout(string code, string description, double canvasLeft, double canvasTop,
+        bool hardcoreDisplay = false)
     {
         Code = code;
         Description = description;
         CanvasLeft = canvasLeft;
         CanvasTop = canvasTop;
+        IsHardcoreDisplay = hardcoreDisplay;
     }
 }
+
+

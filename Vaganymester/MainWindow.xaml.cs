@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Vaganymester.Models;
 using Vaganymester.Simulation;
@@ -16,16 +18,22 @@ public partial class MainWindow : Window
     private readonly Dictionary<Train, TrainDetailsWindow> _detailsWindows = new();
     private DateTime _previousTick = DateTime.UtcNow;
     private bool _isFullScreen;
+    private bool _wasHardcoreMode;
+    private double _arcadeTimeFactor = 1;
+    private readonly List<Action> _themeRestorers = new();
+    private bool _hardcoreThemeApplied;
+    private bool _modeWasSelectedBeforeWindowCreation;
     private Rect _previousWindowBounds;
     private NeighborCommunicationWindow? _neighborWindow;
+    private HardcoreToolsWindow? _toolsWindow;
 
-    public MainWindow(bool isHardcore)
+    public MainWindow()
     {
         InitializeComponent();
-        Engine.SafetyEnabled = !isHardcore;
         DataContext = Engine;
+        Engine.PropertyChanged += Engine_PropertyChanged;
         _previousWindowBounds = new Rect(Left, Top, Width, Height);
-        NeighborMessages.Add(UiLanguage.Text("Állomásközi üzenetek: a szomszédos állomások elérhetők.", "Station messages: neighboring stations are available."));
+        NeighborMessages.Add("Állomásközi üzenetek: a szomszédos állomások elérhetők.");
         AddNeighborCommunicationButton();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
@@ -42,6 +50,22 @@ public partial class MainWindow : Window
             foreach (Train oldTrain in e.OldItems)
                 if (_detailsWindows.TryGetValue(oldTrain, out var window)) window.Close();
         };
+    }
+
+    public MainWindow(bool isHardcore) : this()
+    {
+        Engine.SafetyEnabled = !isHardcore;
+        ApplyModePresentation(isHardcore);
+        _modeWasSelectedBeforeWindowCreation = true;
+    }
+
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (!_modeWasSelectedBeforeWindowCreation && !SelectGameMode())
+        {
+            Close();
+            return;
+        }
         _timer.Start();
     }
 
@@ -53,7 +77,261 @@ public partial class MainWindow : Window
         };
         if (selector.ShowDialog() != true) return false;
         Engine.SafetyEnabled = !selector.IsHardcore;
+        ApplyModePresentation(selector.IsHardcore);
         return true;
+    }
+
+    private void ApplyModePresentation(bool hardcore)
+    {
+        RestoreHardcoreTheme();
+        if (hardcore)
+        {
+            if (!_wasHardcoreMode) _arcadeTimeFactor = Engine.TimeFactor;
+            Engine.TimeFactor = 1;
+        }
+        else if (_wasHardcoreMode)
+        {
+            Engine.TimeFactor = _arcadeTimeFactor;
+        }
+        _wasHardcoreMode = hardcore;
+        HardcoreHeader.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreClock.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HeaderBrand.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HeaderGrid.Margin = hardcore ? new Thickness(0) : new Thickness(0, 0, 0, 12);
+        StepButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        SpeedLabel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        SpeedSlider.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TimeFactorReadout.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        RunPauseButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ClockPrefix.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ClockReadout.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ClockReadout.FontSize = hardcore ? 15 : 23;
+        ClockReadout.Margin = hardcore ? new Thickness(0, 0, 12, 0) : new Thickness(0, 0, 18, 0);
+        ResetButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ResetButton.Content = hardcore ? "Szolgálat lezárása" : "↻  Újraindítás";
+        ArrivedStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        CollisionStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ModeStatusCard.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        SummaryGrid.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(ActiveStatusCard, hardcore ? 4 : 1);
+
+        ExtraordinaryRequestBar.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TrainDetailsButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ForcePassButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HelpTab.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TrainCommandHint.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeSignalGreenButton.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ReleaseRouteButton.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        RouteSummaryText.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreRouteLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTrackRails.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrackRails.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreTurnoutConnectionsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreSignalGaps.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeSignalsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreSignalsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeLegend.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreLegend.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTurnoutPaths.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeWestTurnoutNode.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        ArcadeEastTurnoutNode.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        LineExitsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTurnoutsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTurnoutsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeWestSectionLabel.Visibility = Visibility.Collapsed;
+        ArcadeEastSectionLabel.Visibility = Visibility.Collapsed;
+        ArcadeTrack1SectionLabel.Visibility = Visibility.Collapsed;
+        ArcadeTrack2SectionLabel.Visibility = Visibility.Collapsed;
+        ArcadeTrack1Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrack1Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ArcadeTrack2Heading.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrack2Heading.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        ApplyHardcoreMapPalette(hardcore);
+        foreach (Turnout turnout in Engine.Turnouts) turnout.IsHardcoreDisplay = hardcore;
+        ArcadeTrainsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        HardcoreTrainsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        TurnoutActionButton.Content = hardcore ? "ÁLLÍTÁS" : "⇄  Váltó átállítása";
+        MapTitle.Text = hardcore ? "ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" : "ÉLŐ VÁGÁNYRAJZ";
+        LockDescription.Text = hardcore
+            ? "Kézi üzem: a szolgálattevő felel a vágányút szabadságának ellenőrzéséért és a jelző kezeléséért."
+            : "Biztonságos üzemben a foglalt vágányút nem nyitható meg, a lezárt váltó nem állítható át.";
+        MapHint.Text = hardcore
+            ? Engine.RouteInteractionHint
+            : "Kattints egy vonatra az utastér megnyitásához!";
+
+        if (hardcore)
+            foreach (var window in _detailsWindows.Values.ToList()) window.Close();
+
+        HardcoreToolsButton.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        MainLayout.Margin = hardcore ? new Thickness(0) : new Thickness(16);
+        MainLayout.RowDefinitions[0].Height = hardcore ? GridLength.Auto : new GridLength(70);
+        MainLayout.RowDefinitions[1].Height = hardcore ? new GridLength(1, GridUnitType.Star) : new GridLength(78);
+        MainLayout.RowDefinitions[2].Height = hardcore ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        MainLayout.RowDefinitions[3].Height = hardcore ? new GridLength(0) : new GridLength(236);
+        Grid.SetRow(MainArea, hardcore ? 1 : 2);
+        MainArea.Margin = hardcore ? new Thickness(0) : new Thickness(0, 0, 0, 12);
+        MainArea.ColumnDefinitions[1].Width = hardcore ? new GridLength(0) : new GridLength(398);
+        OperationsPanel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        TimetableLogPanel.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(TrackPanel, hardcore ? 2 : 1);
+        TrackPanel.Margin = hardcore ? new Thickness(0) : new Thickness(0, 0, 12, 0);
+        TrackPanel.Padding = hardcore ? new Thickness(0) : new Thickness(12);
+        MapHeading.Visibility = Visibility.Visible;
+        TrackPanelGridRows(hardcore);
+        SystemMessageBar.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        MapHint.Visibility = Visibility.Visible;
+        UpdateRouteCommandArea();
+        WaitingSummaryText.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        WindowStyle = hardcore ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        ResizeMode = hardcore ? ResizeMode.NoResize : ResizeMode.CanResize;
+        if (hardcore)
+        {
+            WindowState = WindowState.Maximized;
+            Title = "VÁGÁNYMESTER | Kőröspatak állomás – biztosítóberendezés";
+        }
+        else
+        {
+            _toolsWindow?.Close();
+            WindowState = WindowState.Normal;
+            Width = 1580;
+            Height = 950;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Title = "VÁGÁNYMESTER | Forgalmi szolgálattevő szimulátor";
+        }
+
+        if (!hardcore) return;
+
+        Title = "VÁGÁNYMESTER | Kőröspatak állomás – biztosítóberendezés";
+        ThemeWindow();
+        foreach (var element in Descendants(MainLayout))
+        {
+            if (element is Border border && border.CornerRadius.TopLeft >= 6)
+            {
+                var radius = border.CornerRadius;
+                var background = border.Background;
+                var borderBrush = border.BorderBrush;
+                _themeRestorers.Add(() =>
+                {
+                    border.CornerRadius = radius;
+                    border.Background = background;
+                    border.BorderBrush = borderBrush;
+                });
+                border.CornerRadius = new CornerRadius(1);
+                border.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 80, 81));
+                border.Background = new SolidColorBrush(Color.FromRgb(8, 10, 11));
+            }
+            else if (element is Canvas canvas && canvas.Background is SolidColorBrush)
+            {
+                var background = canvas.Background;
+                _themeRestorers.Add(() => canvas.Background = background);
+                canvas.Background = new SolidColorBrush(Color.FromRgb(0, 0, 0));
+            }
+            else if (element is Button button && button.Background is SolidColorBrush fill && fill.Color.A > 0)
+            {
+                var background = button.Background;
+                var borderBrush = button.BorderBrush;
+                var fontFamily = button.FontFamily;
+                _themeRestorers.Add(() =>
+                {
+                    button.Background = background;
+                    button.BorderBrush = borderBrush;
+                    button.FontFamily = fontFamily;
+                });
+                button.Background = new SolidColorBrush(Color.FromRgb(48, 54, 55));
+                button.BorderBrush = new SolidColorBrush(Color.FromRgb(104, 111, 112));
+                button.FontFamily = new FontFamily("Consolas");
+            }
+            else if (element is TabControl tabs)
+            {
+                var background = tabs.Background;
+                var borderBrush = tabs.BorderBrush;
+                _themeRestorers.Add(() =>
+                {
+                    tabs.Background = background;
+                    tabs.BorderBrush = borderBrush;
+                });
+                tabs.Background = new SolidColorBrush(Color.FromRgb(25, 29, 30));
+                tabs.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 80, 81));
+            }
+        }
+        CornerRadius previousTrackRadius = TrackPanel.CornerRadius;
+        Thickness previousTrackBorder = TrackPanel.BorderThickness;
+        Brush? previousTrackBackground = TrackPanel.Background;
+        Brush? previousTrackBorderBrush = TrackPanel.BorderBrush;
+        _themeRestorers.Add(() =>
+        {
+            TrackPanel.CornerRadius = previousTrackRadius;
+            TrackPanel.BorderThickness = previousTrackBorder;
+            TrackPanel.Background = previousTrackBackground;
+            TrackPanel.BorderBrush = previousTrackBorderBrush;
+        });
+        TrackPanel.CornerRadius = new CornerRadius(0);
+        TrackPanel.BorderThickness = new Thickness(0);
+        TrackPanel.Background = Brushes.Black;
+        TrackPanel.BorderBrush = Brushes.Black;
+        _hardcoreThemeApplied = true;
+    }
+
+    private void TrackPanelGridRows(bool hardcore)
+    {
+        var rows = ((Grid)TrackPanel.Child).RowDefinitions;
+        rows[0].Height = GridLength.Auto;
+        rows[1].Height = new GridLength(1, GridUnitType.Star);
+        rows[2].Height = hardcore ? new GridLength(0) : GridLength.Auto;
+        rows[3].Height = hardcore ? new GridLength(0) : GridLength.Auto;
+    }
+
+    private void ApplyHardcoreMapPalette(bool hardcore)
+    {
+        TrackMapCanvas.Background = PaletteBrush(hardcore ? "#000000" : "#0D1922");
+        MapGuideLineTop.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+        MapGuideLineBottom.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
+
+        WestLineHeading.Foreground = PaletteBrush(hardcore ? "#858585" : "#7999AB");
+        EastLineHeading.Foreground = PaletteBrush(hardcore ? "#858585" : "#7999AB");
+        StationHeading.Foreground = PaletteBrush(hardcore ? "#8A8A8A" : "#C9E1EF");
+        WestRouteName.Foreground = PaletteBrush(hardcore ? "#777777" : "#7894A5");
+        EastRouteName.Foreground = PaletteBrush(hardcore ? "#777777" : "#7894A5");
+        Platform1.Fill = PaletteBrush(hardcore ? "#3D3D3D" : "#415667");
+        Platform2.Fill = PaletteBrush(hardcore ? "#3D3D3D" : "#415667");
+        Platform1Label.Foreground = PaletteBrush(hardcore ? "#858585" : "#AEC7D8");
+        Platform2Label.Foreground = PaletteBrush(hardcore ? "#858585" : "#AEC7D8");
+        MapHint.Foreground = PaletteBrush(hardcore ? "#888888" : "#85A3B6");
+    }
+
+    private static Brush PaletteBrush(string color) =>
+        (Brush)new BrushConverter().ConvertFromString(color)!;
+
+    private void ThemeWindow()
+    {
+        var oldBackground = Background;
+        var oldForeground = Foreground;
+        _themeRestorers.Add(() =>
+        {
+            Background = oldBackground;
+            Foreground = oldForeground;
+            Title = "VÁGÁNYMESTER | Forgalmi szolgálattevő szimulátor";
+        });
+        Background = new SolidColorBrush(Color.FromRgb(0, 0, 0));
+        Foreground = new SolidColorBrush(Color.FromRgb(221, 225, 224));
+    }
+
+    private void RestoreHardcoreTheme()
+    {
+        if (!_hardcoreThemeApplied) return;
+        foreach (Action restore in _themeRestorers.AsEnumerable().Reverse()) restore();
+        _themeRestorers.Clear();
+        _hardcoreThemeApplied = false;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        foreach (object child in LogicalTreeHelper.GetChildren(parent))
+        {
+            if (child is not DependencyObject dependency) continue;
+            yield return dependency;
+            foreach (var descendant in Descendants(dependency)) yield return descendant;
+        }
     }
 
     private void AddNeighborCommunicationButton()
@@ -66,10 +344,10 @@ public partial class MainWindow : Window
 
         var button = new Button
         {
-            Content = UiLanguage.Text("📨 Állomásközi üzenetek", "📨 Station messages"),
+            Content = "ÁLLOMÁSKÖZI TELEFON",
             Margin = new Thickness(0, 0, 8, 0),
             Padding = new Thickness(10, 5, 10, 5),
-            ToolTip = UiLanguage.Text("Üzenetek megtekintése és küldése a szomszédos állomásoknak", "Read and send messages to neighboring stations")
+            ToolTip = "Üzenetek megtekintése és küldése a szomszédos állomásoknak"
         };
         button.Click += (_, _) => ShowNeighborCommunication();
         controls.Children.Insert(0, button);
@@ -89,6 +367,19 @@ public partial class MainWindow : Window
         };
         _neighborWindow.Closed += (_, _) => _neighborWindow = null;
         _neighborWindow.Show();
+    }
+
+    private void Tools_Click(object sender, RoutedEventArgs e)
+    {
+        if (_toolsWindow is { IsVisible: true })
+        {
+            _toolsWindow.Activate();
+            return;
+        }
+
+        _toolsWindow = new HardcoreToolsWindow(Engine) { Owner = this };
+        _toolsWindow.Closed += (_, _) => _toolsWindow = null;
+        _toolsWindow.Show();
     }
 
     private void AddNeighborMessage(string message)
@@ -118,10 +409,8 @@ public partial class MainWindow : Window
                 : oldX > exitSignalPosition && train.X <= exitSignalPosition;
             if (!hasPassedExit) continue;
 
-            string direction = train.Direction > 0 ? UiLanguage.Text("kelet", "east") : UiLanguage.Text("nyugat", "west");
-            AddNeighborMessage(UiLanguage.IsEnglish
-                ? $"Train {train.Number} departed from track {train.Track + 1} toward the {direction}."
-                : $"A(z) {train.Number} számú vonat elindult {direction} felé, a(z) {train.Track + 1}. vágányról.");
+            string direction = train.Direction > 0 ? "kelet" : "nyugat";
+            AddNeighborMessage($"A(z) {train.Number} számú vonat elindult {direction} felé, a(z) {train.Track + 1}. vágányról.");
         }
     }
 
@@ -167,24 +456,123 @@ public partial class MainWindow : Window
 
     private void Step_Click(object sender, RoutedEventArgs e)
     {
+        if (!Engine.SafetyEnabled) return;
         Engine.IsRunning = false;
         AdvanceSimulation(Engine.Step);
     }
 
     private void Signal_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Signal signal }) Engine.SelectedSignal = signal;
+        if (sender is not Button { Tag: Signal signal }) return;
+        if (Engine.SafetyEnabled) Engine.SelectedSignal = signal;
+        else Engine.SelectSignalOnMap(signal);
+        signal.IsSelectedOnMap = true;
     }
+
     private void SignalGreen_Click(object sender, RoutedEventArgs e) => Engine.SetSignal(Engine.SelectedSignal, true);
-    private void SignalRed_Click(object sender, RoutedEventArgs e) => Engine.SetSignal(Engine.SelectedSignal, false);
+
+    private void LineExit_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: LineExit lineExit }) Engine.SelectLineExitOnMap(lineExit);
+    }
+
+    private static ContextMenu CreateObjectMenu(Button button, string code, string description)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            Background = Brushes.Black,
+            Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 228)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(82, 91, 93))
+        };
+        var header = CreateMenuItem($"{code}  /  {description}", enabled: false);
+        header.Foreground = new SolidColorBrush(Color.FromRgb(255, 212, 94));
+        menu.Items.Add(header);
+        return menu;
+    }
+
+    private static MenuItem CreateMenuItem(string text, bool enabled = true) => new()
+    {
+        Header = text,
+        IsEnabled = enabled,
+        Background = Brushes.Black,
+        Foreground = new SolidColorBrush(Color.FromRgb(225, 228, 228)),
+        Padding = new Thickness(12, 6, 28, 6)
+    };
+
+    private void ConfirmStopSignal(Signal signal)
+    {
+        if (!signal.IsGreen) return;
+        var answer = MessageBox.Show(this,
+            $"Visszaállítod a(z) {signal.Code} főjelzőt Megállj! állásba? A vágányút ettől még lezárva marad.",
+            "Jelző Megállj! – megerősítés", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer == MessageBoxResult.Yes) Engine.SetSignal(signal, false);
+    }
+
+    private void PrepareRouteCommand_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.PrepareTrainRouteCommand();
+        UpdateRouteCommandArea();
+    }
+
+    private void SendRouteCommand_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.SendTrainRouteCommand();
+        UpdateRouteCommandArea();
+    }
+
+    private void CancelRouteCommand_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.CancelSelectedRouteCommand();
+        UpdateRouteCommandArea();
+    }
+
+    private void Engine_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DispatchEngine.HasSelectedRoute) or
+            nameof(DispatchEngine.IsRouteCommandArmed) or
+            nameof(DispatchEngine.RouteStartSignal) or
+            nameof(DispatchEngine.SelectedRouteDestinationCode))
+            UpdateRouteCommandArea();
+    }
+
+    private void UpdateRouteCommandArea()
+    {
+        bool hardcore = !Engine.SafetyEnabled;
+        bool hasPair = hardcore && Engine.HasSelectedRoute;
+        RouteCommandPanel.Visibility = hasPair ? Visibility.Visible : Visibility.Collapsed;
+        MapHint.Visibility = hasPair ? Visibility.Collapsed : Visibility.Visible;
+        MapHint.Text = hardcore ? Engine.RouteInteractionHint : "Kattints egy vonatra az utastér megnyitásához!";
+        PrepareRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Collapsed : Visibility.Visible;
+        SendRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SignalRed_Click(object sender, RoutedEventArgs e)
+    {
+        if (Engine.SelectedSignal is not Signal signal) return;
+        if (Engine.SafetyEnabled) Engine.SetSignal(signal, false);
+        else ConfirmStopSignal(signal);
+    }
+    private void ReleaseRoute_Click(object sender, RoutedEventArgs e) => Engine.ReleaseRoute(Engine.SelectedSignal);
 
     private void Turnout_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Turnout turnout })
+        if (sender is not Button { Tag: Turnout turnout } button) return;
+        Engine.SelectedTurnout = turnout;
+        turnout.IsSelectedOnMap = true;
+        if (Engine.SafetyEnabled)
         {
-            Engine.SelectedTurnout = turnout;
             Engine.ToggleTurnout(turnout);
+            return;
         }
+        var menu = CreateObjectMenu(button, turnout.Code, turnout.Description);
+        menu.Items.Add(CreateMenuItem($"Állás: {turnout.StateText}", enabled: false));
+        menu.Items.Add(CreateMenuItem($"Visszajelzés: {turnout.HardcoreLockText}", enabled: false));
+        var set = CreateMenuItem("Állítás", enabled: !turnout.IsLocked && !turnout.IsMoving);
+        set.Click += (_, _) => Engine.ToggleTurnout(turnout);
+        menu.Items.Add(set);
+        menu.IsOpen = true;
     }
     private void ToggleTurnout_Click(object sender, RoutedEventArgs e) => Engine.ToggleTurnout(Engine.SelectedTurnout);
 
@@ -193,17 +581,17 @@ public partial class MainWindow : Window
         if (sender is Button { Tag: Train train })
         {
             Engine.SelectedTrain = train;
-            ShowTrainDetails(train);
+            if (Engine.SafetyEnabled) ShowTrainDetails(train);
         }
     }
     private void TrainDetails_Click(object sender, RoutedEventArgs e)
     {
-        if (Engine.SelectedTrain is Train train) ShowTrainDetails(train);
+        if (Engine.SafetyEnabled && Engine.SelectedTrain is Train train) ShowTrainDetails(train);
     }
 
     private void TrainList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (Engine.SelectedTrain is Train train) ShowTrainDetails(train);
+        if (Engine.SafetyEnabled && Engine.SelectedTrain is Train train) ShowTrainDetails(train);
     }
 
     private void ShowTrainDetails(Train train)
@@ -226,6 +614,7 @@ public partial class MainWindow : Window
 
     private void AddTrain_Click(object sender, RoutedEventArgs e)
     {
+        if (!Engine.SafetyEnabled) return;
         int direction = DirectionPicker.SelectedIndex == 1 ? -1 : +1;
         TrainType type = TrainTypePicker.SelectedIndex switch
         {
@@ -245,20 +634,23 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.F2:
-                Engine.AddManualTrain(+1, TrainType.Szemely);
+                if (Engine.SafetyEnabled) Engine.AddManualTrain(+1, TrainType.Szemely);
                 e.Handled = true;
                 break;
             case Key.F3:
-                Engine.AddManualTrain(-1, TrainType.Szemely);
+                if (Engine.SafetyEnabled) Engine.AddManualTrain(-1, TrainType.Szemely);
                 e.Handled = true;
                 break;
             case Key.F5:
-                Engine.IsRunning = false;
-                AdvanceSimulation(Engine.Step);
+                if (Engine.SafetyEnabled)
+                {
+                    Engine.IsRunning = false;
+                    AdvanceSimulation(Engine.Step);
+                }
                 e.Handled = true;
                 break;
             case Key.F9:
-                ResetSimulation();
+                Reset_Click(this, new RoutedEventArgs());
                 e.Handled = true;
                 break;
             case Key.F11:
@@ -268,3 +660,5 @@ public partial class MainWindow : Window
         }
     }
 }
+
+

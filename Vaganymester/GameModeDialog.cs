@@ -45,8 +45,8 @@ public sealed class GameModeDialog : Window
         };
         void UpdateDescription() =>
             description.Text = IsHardcore
-                ? UiLanguage.Text("A vágányút-ellenőrzés kikapcsol. A hibás utasítás balesetet okozhat.", "Route checks are disabled. An incorrect instruction can cause an accident.")
-                : UiLanguage.Text("A játék ellenőrzi a vágányutat, és megakadályozza a veszélyes utasításokat.", "The simulator checks routes and blocks unsafe instructions.");
+                ? UiLanguage.Text("Menetrend szerinti szolgálat valós időben. A jelző- és váltókezelés a forgalmi szolgálattevő felelőssége; a hibás beavatkozás balesetet okozhat.", "Route checks are disabled. An incorrect instruction can cause an accident.")
+                : UiLanguage.Text("A biztosítóberendezés ellenőrzi a vágányutat, és megakadályozza az ütközést okozó beállításokat.", "The simulator checks routes and blocks unsafe instructions.");
         arcadeOption.Checked += (_, _) => UpdateDescription();
         _hardcoreOption.Checked += (_, _) => UpdateDescription();
 
@@ -107,11 +107,11 @@ public sealed class GameModeDialog : Window
 
         void UpdateLabels()
         {
-            Title = UiLanguage.Text("Válassz játékmódot", "Choose a game mode");
+            Title = UiLanguage.Text("Forgalmi üzemmód kiválasztása", "Choose a game mode");
             heading.Text = UiLanguage.Text("VÁLASSZ JÁTÉKMÓDOT", "CHOOSE A GAME MODE");
-            arcadeOption.Content = UiLanguage.Text("Arcade — biztonsági ellenőrzéssel", "Arcade — with safety checks");
-            _hardcoreOption.Content = UiLanguage.Text("Hardcore — biztonsági ellenőrzés nélkül", "Hardcore — without safety checks");
-            startButton.Content = UiLanguage.Text("Játék indítása", "Start game");
+            arcadeOption.Content = UiLanguage.Text("Felügyelt üzem — vágányút-ellenőrzéssel", "Arcade — with safety checks");
+            _hardcoreOption.Content = UiLanguage.Text("Kézi üzem — automatikus vágányút-ellenőrzés nélkül", "Hardcore — without safety checks");
+            startButton.Content = UiLanguage.Text("Szolgálat megkezdése", "Start game");
             cancelButton.Content = UiLanguage.Text("Mégse", "Cancel");
             UpdateDescription();
         }
