@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private double _arcadeTimeFactor = 1;
     private readonly List<Action> _themeRestorers = new();
     private bool _hardcoreThemeApplied;
+    private bool _modeWasSelectedBeforeWindowCreation;
     private Rect _previousWindowBounds;
     private NeighborCommunicationWindow? _neighborWindow;
     private HardcoreToolsWindow? _toolsWindow;
@@ -51,9 +52,16 @@ public partial class MainWindow : Window
         };
     }
 
+    public MainWindow(bool isHardcore) : this()
+    {
+        Engine.SafetyEnabled = !isHardcore;
+        ApplyModePresentation(isHardcore);
+        _modeWasSelectedBeforeWindowCreation = true;
+    }
+
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        if (!SelectGameMode())
+        if (!_modeWasSelectedBeforeWindowCreation && !SelectGameMode())
         {
             Close();
             return;
