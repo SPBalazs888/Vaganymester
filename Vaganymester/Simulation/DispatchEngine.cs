@@ -1009,6 +1009,29 @@ public sealed class DispatchEngine : BindableBase
         foreach (var (startCode, train) in _routeTrains.ToList())
         {
             if (!_routeLockedSections.TryGetValue(startCode, out HashSet<string>? lockedSections)) continue;
+
+            // Hardcore bejáratnál a menet a váltókörzet kiürítésekor oldjon fel.
+            // A fogadóvágány foglaltságát ettől függetlenül a vonat helyzete mutatja.
+            bool isHardcoreEntry = !SafetyEnabled &&
+                (startCode == "N-BE" || startCode == "K-BE");
+            if (isHardcoreEntry)
+            {
+                string throatCode = startCode == "N-BE" ? "S1" : "S6";
+                TrackSection? throat = TrackSections.FirstOrDefault(section => section.Code == throatCode);
+                if (throat != null)
+                {
+                    bool tailClearedThroat = train.Direction > 0
+                        ? train.X - train.Length >= throat.EndPosition
+                        : train.X + train.Length <= throat.StartPosition;
+                    if (!tailClearedThroat) continue;
+
+                    RemoveActiveRoute(startCode);
+                    changed = true;
+                    Log($"{startCode}: bejárati vágányút feloldva, a vonat vége kiért a váltókörzetből.", "success");
+                    continue;
+                }
+            }
+
             foreach (string sectionCode in lockedSections.ToList())
             {
                 TrackSection? section = TrackSections.FirstOrDefault(item => item.Code == sectionCode);
@@ -1021,12 +1044,7 @@ public sealed class DispatchEngine : BindableBase
             }
 
             if (lockedSections.Count != 0) continue;
-            _routeLockedSections.Remove(startCode);
-            _routeReservations.Remove(startCode);
-            _routeDestinations.Remove(startCode);
-            _routeTracks.Remove(startCode);
-            _pendingRoutes.Remove(startCode);
-            _routeTrains.Remove(startCode);
+            RemoveActiveRoute(startCode);
             changed = true;
         }
 
@@ -1035,6 +1053,16 @@ public sealed class DispatchEngine : BindableBase
         UpdateRouteRoles();
         RefreshRouteSummary();
         RefreshSectionIndicators();
+    }
+
+    private void RemoveActiveRoute(string startCode)
+    {
+        _routeLockedSections.Remove(startCode);
+        _routeReservations.Remove(startCode);
+        _routeDestinations.Remove(startCode);
+        _routeTracks.Remove(startCode);
+        _pendingRoutes.Remove(startCode);
+        _routeTrains.Remove(startCode);
     }
 
     public void ToggleTurnout(Turnout? point)
