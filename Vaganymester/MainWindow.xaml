@@ -94,19 +94,26 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid x:Name="MapHeading" Grid.Row="0" Margin="4,2,4,4">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="MapTitle" Text="ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" FontWeight="Bold" FontSize="15"/>
-                        <TextBlock x:Name="MapHint" Grid.Column="2" Text="Kattints egy jelzőre a vágányút kezdőpontjának kiválasztásához" Foreground="#85A3B6" FontSize="12" HorizontalAlignment="Right"/>
-                        <StackPanel x:Name="RouteCommandPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock x:Name="MapTitle" Grid.Row="0" Text="ÉLŐ VÁGÁNYRAJZ / KÖRZETI ÁLLAPOT" FontWeight="Bold" FontSize="15"/>
+                        <TextBlock x:Name="MapHint" Grid.Row="0" Grid.Column="2" Text="Kattints egy jelzőre a vágányút kezdőpontjának kiválasztásához" Foreground="#85A3B6" FontSize="12" HorizontalAlignment="Right"/>
+                        <StackPanel x:Name="RouteCommandPanel" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="{Binding SelectedRouteSummary}" Foreground="#F3D568" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <Button x:Name="PrepareRouteCommandButton" Content="VONATVÁGÁNYÚT" Click="PrepareRouteCommand_Click" Style="{StaticResource AccentButton}"/>
                             <Button x:Name="SendRouteCommandButton" Content="KÜLDÉS" Click="SendRouteCommand_Click" Style="{StaticResource AccentButton}" Visibility="Collapsed"/>
                             <Button Content="MÉGSE" Click="CancelRouteCommand_Click" Margin="3,2"/>
                         </StackPanel>
+                        <TextBlock x:Name="PendingRouteStatusDisplay" Grid.Row="1" Grid.ColumnSpan="3"
+                                   Text="{Binding PendingRouteStatusText}" Foreground="#F3D568" FontSize="11"
+                                   TextWrapping="Wrap" Margin="0,3,0,0" Visibility="Collapsed"/>
                     </Grid>
 
                     <Viewbox x:Name="TrackViewbox" Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center">

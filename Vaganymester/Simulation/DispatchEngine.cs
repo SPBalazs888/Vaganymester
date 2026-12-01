@@ -15,7 +15,10 @@ public sealed class DispatchEngine : BindableBase
     private const double TurnoutTravelSeconds = 1.5;
 
     private sealed record PendingRoute(Signal Start, string DestinationCode, Turnout? Turnout,
-        int TargetTrack, string Section, int Track, bool RequiresClearTrack, string[] RouteSections);
+        int TargetTrack, string Section, int Track, bool RequiresClearTrack, string[] RouteSections)
+    {
+        public string WaitingReason { get; set; } = "";
+    }
 
     public ObservableCollection<Train> Trains { get; } = new();
     public ObservableCollection<Signal> Signals { get; } = new();
@@ -251,6 +254,13 @@ public sealed class DispatchEngine : BindableBase
     private string _systemMessage = "Szolgálat átvéve. A jelzők megállj állásban; a menetrend rögzítve.";
     public string SystemMessage { get => _systemMessage; private set => Set(ref _systemMessage, value); }
 
+    private string _pendingRouteStatusText = "";
+    public string PendingRouteStatusText
+    {
+        get => _pendingRouteStatusText;
+        private set => Set(ref _pendingRouteStatusText, value);
+    }
+
     private int _manualCounter = 9000;
     // A várólistában lévő vonatok még nincsenek a pályarajzon.
     private sealed record RequestedTrain(string Number, int Direction, TrainType Type,
@@ -303,6 +313,7 @@ public sealed class DispatchEngine : BindableBase
         _routeDestinations.Clear();
         _routeTracks.Clear();
         _pendingRoutes.Clear();
+        PendingRouteStatusText = "";
         _routeLockedSections.Clear();
         _routeTrains.Clear();
         ActiveRoutePaths.Clear();
@@ -826,42 +837,45 @@ public sealed class DispatchEngine : BindableBase
     {
         foreach (var (code, route) in _pendingRoutes.ToList())
         {
+            string? waitingReason = null;
             if (route.Turnout is { } point)
             {
                 string turnoutSection = GetTurnoutSectionCode(point);
                 if (point.IsMoving)
-                {
-                    SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {turnoutSection} foglalt: a váltó állítás alatt van.";
-                    continue;
-                }
-                if (point.Track != route.TargetTrack)
-                {
-                    SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {turnoutSection}: a váltó még nem igazolta a kért állást.";
-                    continue;
-                }
+                    waitingReason = $"{turnoutSection}: a {point.Code} váltó állítás alatt van.";
+                else if (point.Track != route.TargetTrack)
+                    waitingReason = $"{turnoutSection}: a {point.Code} váltó még nem igazolta a kért állást.";
             }
-            if (IsBusy(route.Section))
-            {
-                SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {route.Section} foglalt.";
-                continue;
-            }
+            if (waitingReason == null && IsBusy(route.Section))
+                waitingReason = $"{route.Section} foglalt.";
             string destinationTrack = route.Track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2";
-            if (route.RequiresClearTrack && IsBusy(destinationTrack))
+            if (waitingReason == null && route.RequiresClearTrack && IsBusy(destinationTrack))
+                waitingReason = $"{destinationTrack} foglalt.";
+            if (waitingReason == null && !CanClearSignal(route.Start, out waitingReason))
             {
-                SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {destinationTrack} foglalt.";
+                route.WaitingReason = waitingReason;
                 continue;
             }
-            if (!CanClearSignal(route.Start, out string reason))
+            if (waitingReason != null)
             {
-                if (!string.IsNullOrEmpty(reason)) SystemMessage = $"{route.Start.Code} → {route.DestinationCode}: vágányút várakozik. {reason}";
+                route.WaitingReason = waitingReason;
                 continue;
             }
 
+            route.WaitingReason = "";
             SetSignal(route.Start, true);
             if (route.Start.IsGreen) _pendingRoutes.Remove(code);
         }
         UpdateRouteRoles();
         RefreshRouteSummary();
+        RefreshPendingRouteStatus();
+    }
+
+    private void RefreshPendingRouteStatus()
+    {
+        PendingRouteStatusText = string.Join("   •   ", _pendingRoutes.Values
+            .Where(route => !string.IsNullOrWhiteSpace(route.WaitingReason))
+            .Select(route => $"{route.Start.Code} → {route.DestinationCode}: {route.WaitingReason}"));
     }
 
     private void UpdateRouteRoles()
@@ -994,6 +1008,7 @@ public sealed class DispatchEngine : BindableBase
         _routeTracks.Remove(startCode);
         _routeLockedSections.Remove(startCode);
         _routeTrains.Remove(startCode);
+        RefreshPendingRouteStatus();
         UpdateTurnoutLocks();
         UpdateRouteRoles();
         RefreshSectionIndicators();
@@ -1048,7 +1063,7 @@ public sealed class DispatchEngine : BindableBase
     {
         string sectionCode = GetTurnoutSectionCode(turnout);
         if (turnout.IsMoving)
-            return $"{sectionCode} foglalt: a {turnout.Code} váltó állítás alatt van.";
+            return $"{sectionCode}: a {turnout.Code} váltó állítás alatt van.";
         if (_routeLockedSections.Values.Any(locked => locked.Contains(sectionCode)))
             return $"{sectionCode} lezárt: egy beállított vágányút tartja lezárva.";
         if (IsTrackSectionOccupied(sectionCode))
@@ -1389,6 +1404,7 @@ public sealed class DispatchEngine : BindableBase
         {
             _routeTrains[signal.Code] = train;
             _pendingRoutes.Remove(signal.Code);
+            RefreshPendingRouteStatus();
         }
         if (signal.Code == "N-BE") train.Track = WestTurnout.Track;
         if (signal.Code == "K-BE") train.Track = EastTurnout.Track;
