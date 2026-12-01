@@ -568,7 +568,8 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(DispatchEngine.HasSelectedRoute) or
             nameof(DispatchEngine.IsRouteCommandArmed) or
             nameof(DispatchEngine.RouteStartSignal) or
-            nameof(DispatchEngine.SelectedRouteDestinationCode))
+            nameof(DispatchEngine.SelectedRouteDestinationCode) or
+            nameof(DispatchEngine.PendingRouteStatusText))
             UpdateRouteCommandArea();
     }
 
@@ -579,6 +580,9 @@ public partial class MainWindow : Window
         RouteCommandPanel.Visibility = hasPair ? Visibility.Visible : Visibility.Collapsed;
         MapHint.Visibility = hasPair ? Visibility.Collapsed : Visibility.Visible;
         MapHint.Text = hardcore ? Engine.RouteInteractionHint : "Kattints egy vonatra az utastér megnyitásához!";
+        PendingRouteStatusDisplay.Visibility = hardcore && !string.IsNullOrWhiteSpace(Engine.PendingRouteStatusText)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         PrepareRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Collapsed : Visibility.Visible;
         SendRouteCommandButton.Visibility = Engine.IsRouteCommandArmed ? Visibility.Visible : Visibility.Collapsed;
     }
