@@ -851,11 +851,8 @@ public sealed class DispatchEngine : BindableBase
             string destinationTrack = route.Track == 0 ? "VÁGÁNY 1" : "VÁGÁNY 2";
             if (waitingReason == null && route.RequiresClearTrack && IsBusy(destinationTrack))
                 waitingReason = $"{destinationTrack} foglalt.";
-            if (waitingReason == null && !CanClearSignal(route.Start, out waitingReason))
-            {
-                route.WaitingReason = waitingReason;
-                continue;
-            }
+            if (waitingReason == null && !CanClearSignal(route.Start, out string routeReason))
+                waitingReason = routeReason;
             if (waitingReason != null)
             {
                 route.WaitingReason = waitingReason;
