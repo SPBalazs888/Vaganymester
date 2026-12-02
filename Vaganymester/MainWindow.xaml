@@ -112,6 +112,10 @@
                             <Button x:Name="WithdrawRouteCommandButton" Content="VÁGÁNYÚT VISSZAVONÁSA" Click="WithdrawRouteCommand_Click" Style="{StaticResource DangerButton}" Visibility="Collapsed"/>
                             <Button Content="MÉGSE" Click="CancelRouteCommand_Click" Margin="3,2"/>
                         </StackPanel>
+                        <StackPanel x:Name="BlockCommandPanel" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="{Binding SelectedBlockRequestSummary}" Foreground="#F3D568" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button Content="MENETIRÁNY JÓVÁHAGYÁSA" Click="ApproveBlockRequest_Click" Style="{StaticResource AccentButton}"/>
+                        </StackPanel>
                         <TextBlock x:Name="PendingRouteStatusDisplay" Grid.Row="1" Grid.ColumnSpan="3"
                                    Text="{Binding PendingRouteStatusText}" Foreground="#F3D568" FontSize="11"
                                    TextWrapping="Wrap" Margin="0,3,0,0" Visibility="Collapsed"/>
@@ -335,6 +339,49 @@
                                             <StackPanel>
                                                 <TextBlock Text="{Binding DirectionText}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center"/>
                                                 <TextBlock Text="{Binding Code}" FontSize="8" HorizontalAlignment="Center" Foreground="#888888"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <ItemsControl x:Name="HardcoreLineBlocksLayer" ItemsSource="{Binding LineBlocks}" Width="1200" Height="370" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left" Value="{Binding CanvasLeft}"/>
+                                        <Setter Property="Canvas.Top" Value="{Binding CanvasTop}"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Tag="{Binding}" Click="LineBlock_Click" Width="64" Height="46" Padding="2"
+                                                Background="#000000" BorderBrush="{Binding SelectionBorderBrush}"
+                                                BorderThickness="{Binding SelectionBorderThickness}" ToolTip="{Binding ToolTipText}">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Opacity" Value="1"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsRequestPending}" Value="True">
+                                                            <DataTrigger.EnterActions>
+                                                                <BeginStoryboard x:Name="BlinkBlockArrowStoryboard">
+                                                                    <Storyboard AutoReverse="True" RepeatBehavior="Forever">
+                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.35" Duration="0:0:0.45"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </DataTrigger.EnterActions>
+                                                            <DataTrigger.ExitActions>
+                                                                <StopStoryboard BeginStoryboardName="BlinkBlockArrowStoryboard"/>
+                                                            </DataTrigger.ExitActions>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding ArrowText}" Foreground="{Binding StateBrush}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding StateText}" Foreground="{Binding StateBrush}" FontSize="7" FontWeight="Bold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
