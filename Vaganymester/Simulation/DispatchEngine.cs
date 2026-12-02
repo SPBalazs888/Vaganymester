@@ -25,6 +25,7 @@ public sealed class DispatchEngine : BindableBase
     public ObservableCollection<TrackSection> TrackSections { get; } = new();
     public ObservableCollection<Geometry> ActiveRoutePaths { get; } = new();
     public ObservableCollection<LineExit> LineExits { get; } = new();
+    public ObservableCollection<LineBlock> LineBlocks { get; } = new();
     public ObservableCollection<Turnout> Turnouts { get; } = new();
     public ObservableCollection<Driver> Drivers { get; } = new();
     public ObservableCollection<ScheduleItem> Timetable { get; } = new();
@@ -61,6 +62,27 @@ public sealed class DispatchEngine : BindableBase
             if (value != null) value.IsSelectedOnMap = true;
         }
     }
+
+    private LineBlock? _selectedLineBlock;
+    public LineBlock? SelectedLineBlock
+    {
+        get => _selectedLineBlock;
+        private set
+        {
+            if (ReferenceEquals(_selectedLineBlock, value)) return;
+            if (_selectedLineBlock != null) _selectedLineBlock.IsSelected = false;
+            if (!Set(ref _selectedLineBlock, value)) return;
+            if (value != null) value.IsSelected = true;
+            Raise(nameof(CanApproveSelectedBlockRequest));
+            Raise(nameof(SelectedBlockRequestSummary));
+        }
+    }
+
+    public bool CanApproveSelectedBlockRequest => !SafetyEnabled && SelectedLineBlock?.IsIncomingRequest == true;
+    public bool HasPendingIncomingBlockRequest => !SafetyEnabled && LineBlocks.Any(block => block.IsIncomingRequest);
+    public string SelectedBlockRequestSummary => SelectedLineBlock == null
+        ? ""
+        : $"{SelectedLineBlock.Code} BLOKK · {SelectedLineBlock.StateText}";
 
     private Signal? _routeStartSignal;
     public Signal? RouteStartSignal
@@ -169,6 +191,8 @@ public sealed class DispatchEngine : BindableBase
                     : "FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", value ? "success" : "danger");
                 Raise(nameof(GameModeText));
                 Raise(nameof(RunButtonText));
+                Raise(nameof(CanApproveSelectedBlockRequest));
+                Raise(nameof(HasPendingIncomingBlockRequest));
             }
         }
     }
@@ -283,6 +307,7 @@ public sealed class DispatchEngine : BindableBase
     private readonly Dictionary<string, int> _routeTracks = new();
     private readonly Dictionary<string, PendingRoute> _pendingRoutes = new();
     private readonly Dictionary<string, string> _routeWithdrawalReasons = new();
+    private readonly Dictionary<string, double> _outboundBlockRequestRemaining = new();
     private string? _activeRoutePathSignature;
     private readonly Dictionary<string, HashSet<string>> _routeLockedSections = new();
     private readonly Dictionary<string, Train> _routeTrains = new();
@@ -315,6 +340,7 @@ public sealed class DispatchEngine : BindableBase
         Signals.Clear();
         TrackSections.Clear();
         LineExits.Clear();
+        LineBlocks.Clear();
         Turnouts.Clear();
         Drivers.Clear();
         Timetable.Clear();
@@ -327,6 +353,7 @@ public sealed class DispatchEngine : BindableBase
         _routeTracks.Clear();
         _pendingRoutes.Clear();
         _routeWithdrawalReasons.Clear();
+        _outboundBlockRequestRemaining.Clear();
         PendingRouteStatusText = "";
         _routeLockedSections.Clear();
         _routeTrains.Clear();
@@ -340,6 +367,7 @@ public sealed class DispatchEngine : BindableBase
         SelectedTrain = null;
         SelectedSignal = null;
         SelectedTurnout = null;
+        SelectedLineBlock = null;
         ArrivedCount = 0;
         CollisionCount = 0;
         IsRunning = true;
@@ -374,6 +402,8 @@ public sealed class DispatchEngine : BindableBase
 
         LineExits.Add(new LineExit("NY-KI", "Nyugati vonali kijárat", "← VONAL", 14, 167));
         LineExits.Add(new LineExit("KE-KI", "Keleti vonali kijárat", "VONAL →", 1090, 167));
+        LineBlocks.Add(new LineBlock("NYUGAT", "Nyugati egyvágányú blokk", "S0", -1, 120, 168));
+        LineBlocks.Add(new LineBlock("KELET", "Keleti egyvágányú blokk", "S7", +1, 1022, 168));
 
         Turnouts.Add(new Turnout("W1", "Nyugati váltó", 305, 48, hardcoreDisplay: !SafetyEnabled));
         Turnouts.Add(new Turnout("W2", "Keleti váltó", 800, 48, hardcoreDisplay: !SafetyEnabled));
@@ -423,12 +453,14 @@ public sealed class DispatchEngine : BindableBase
         // A már közlekedő szerelvények és távozások feldolgozása megelőzi az új belépéseket.
         foreach (var train in Trains.ToList())
             MoveTrain(train, dt);
+        UpdateLineBlockOccupancy();
         UpdateActiveRouteProgress();
         ProgressRouteWithdrawals();
         DetectCollisions();
         CompleteDepartures();
         ProcessWaitingTrains();
         UpdateTurnoutLocks();
+        ProgressOutboundBlockRequests(dt);
         ProgressPendingRoutes();
         RefreshSectionIndicators();
     }
@@ -520,8 +552,126 @@ public sealed class DispatchEngine : BindableBase
             reason = "Vár: bejárat foglalt";
             return false;
         }
+
+        if (!SafetyEnabled && !CanEnterFromLineBlock(direction, out reason)) return false;
+
         reason = "";
         return true;
+    }
+
+    private bool CanEnterFromLineBlock(int direction, out string reason)
+    {
+        LineBlock block = LineBlocks.First(item => item.OutboundDirection == -direction);
+        if (block.IsGrantedFor(direction))
+        {
+            reason = "";
+            return true;
+        }
+
+        if (block.State == LineBlockState.Neutral && block.RequestInbound())
+        {
+            Log($"{block.Code}: befelé iránykérés érkezett a szomszéd állomástól.", "info");
+            SystemMessage = $"{block.Code}: szomszéd állomási befelé menetkérés érkezett. Kattints a villogó blokknyílra a jóváhagyáshoz.";
+            RefreshPendingRouteStatus();
+        }
+
+        reason = block.State switch
+        {
+            LineBlockState.InboundRequestPending => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk befelé iránykérése jóváhagyásra vár.",
+            LineBlockState.OutboundRequestPending => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokkon kifelé iránykérés van folyamatban; az ellenirány védett.",
+            LineBlockState.OutboundGranted => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé engedélyezett, az ellenirány védett.",
+            LineBlockState.InboundGranted => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk már egy befelé tartó menethez van engedélyezve.",
+            LineBlockState.OutboundOccupied => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé foglalt; az ellenirány védett.",
+            LineBlockState.InboundOccupied => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk befelé foglalt.",
+            _ => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokkirány engedélyezésre vár."
+        };
+        return false;
+    }
+
+    public void SelectLineBlockOnMap(LineBlock? block)
+    {
+        if (SafetyEnabled || block == null) return;
+        if (block.IsIncomingRequest)
+        {
+            SelectedLineBlock = block;
+            SystemMessage = $"{block.Code}: befelé menetkérés kijelölve. A felső parancsterületen hagyható jóvá.";
+            return;
+        }
+
+        SelectedLineBlock = null;
+        if (block.State == LineBlockState.Neutral)
+        {
+            RequestOutboundBlockDirection(block);
+            return;
+        }
+
+        SystemMessage = $"{block.Code}: {block.StateText}.";
+    }
+
+    private void RequestOutboundBlockDirection(LineBlock block)
+    {
+        if (SafetyEnabled) return;
+        if (IsTrackSectionOccupied(block.TrackSectionCode))
+        {
+            SystemMessage = $"{block.TrackSectionCode}: a vonal foglalt, a {block.Code.ToLowerInvariant()} blokkon nem kérhető kifelé irány.";
+            return;
+        }
+        if (!block.RequestOutbound())
+        {
+            SystemMessage = $"{block.Code}: a blokk már nem semleges; {block.StateText.ToLowerInvariant()}.";
+            return;
+        }
+
+        _outboundBlockRequestRemaining[block.Code] = 1.5;
+        Log($"{block.Code}: kifelé menetirány-kérés elküldve a szomszéd állomásnak.", "info");
+        SystemMessage = $"{block.Code}: kifelé menetirány-kérés elküldve; szomszéd állomási visszaigazolásra vár.";
+        RefreshPendingRouteStatus();
+    }
+
+    public void ApproveSelectedBlockRequest()
+    {
+        if (SafetyEnabled || SelectedLineBlock is not { IsIncomingRequest: true } block) return;
+        if (!block.GrantPendingRequest()) return;
+
+        SelectedLineBlock = null;
+        Log($"{block.Code}: befelé menetirány-kérés jóváhagyva.", "success");
+        SystemMessage = $"{block.Code}: befelé menetirány jóváhagyva. A szomszéd felől érkező vonat behaladhat.";
+        RefreshPendingRouteStatus();
+        ProcessWaitingTrains();
+    }
+
+    private void ProgressOutboundBlockRequests(double dt)
+    {
+        bool grantedAny = false;
+        foreach (var (code, remaining) in _outboundBlockRequestRemaining.ToList())
+        {
+            LineBlock? block = LineBlocks.FirstOrDefault(item => item.Code == code);
+            if (block == null || block.State != LineBlockState.OutboundRequestPending)
+            {
+                _outboundBlockRequestRemaining.Remove(code);
+                continue;
+            }
+            if (IsTrackSectionOccupied(block.TrackSectionCode)) continue;
+
+            double next = remaining - dt;
+            if (next > 0)
+            {
+                _outboundBlockRequestRemaining[code] = next;
+                continue;
+            }
+
+            block.GrantPendingRequest();
+            _outboundBlockRequestRemaining.Remove(code);
+            Log($"{block.Code}: kifelé menetirány jóváhagyva a szomszéd állomás által.", "success");
+            SystemMessage = $"{block.Code}: kifelé menetirány jóváhagyva.";
+            grantedAny = true;
+        }
+
+        if (grantedAny)
+        {
+            RefreshPendingRouteStatus();
+            ProgressPendingRoutes();
+        }
     }
 
     public void AddManualTrain(int direction, TrainType type)
@@ -1032,7 +1182,13 @@ public sealed class DispatchEngine : BindableBase
             .Select(route => $"{route.Start.Code} → {route.DestinationCode}: {route.WaitingReason}");
         IEnumerable<string> withdrawalReasons = _routeWithdrawalReasons.Select(withdrawal =>
             $"{withdrawal.Key} → {_routeDestinations.GetValueOrDefault(withdrawal.Key, "?")}: {withdrawal.Value}");
-        PendingRouteStatusText = string.Join("   •   ", pendingReasons.Concat(withdrawalReasons));
+        IEnumerable<string> blockRequests = LineBlocks
+            .Where(block => block.IsRequestPending)
+            .Select(block => block.State == LineBlockState.InboundRequestPending
+                ? $"{block.TrackSectionCode}: {block.Code} befelé iránykérés jóváhagyásra vár."
+                : $"{block.TrackSectionCode}: {block.Code} kifelé iránykérés a szomszéd visszaigazolására vár.");
+        PendingRouteStatusText = string.Join("   •   ", pendingReasons.Concat(withdrawalReasons).Concat(blockRequests));
+        Raise(nameof(HasPendingIncomingBlockRequest));
     }
 
     private void UpdateRouteRoles()
@@ -1109,6 +1265,25 @@ public sealed class DispatchEngine : BindableBase
                 reason = SafetyEnabled
                     ? $"{point.Code} váltó nem a {signal.Track + 1}. vágányra áll."
                     : $"{GetTurnoutSectionCode(point)}: {point.Code} váltó nem a {signal.Track + 1}. vágányra áll.";
+                return false;
+            }
+        }
+
+        if (!SafetyEnabled && (signal.Code is "V1-N" or "V2-N" or "V1-K" or "V2-K"))
+        {
+            LineBlock block = LineBlocks.First(item => item.OutboundDirection == signal.Direction);
+            if (!block.IsGrantedFor(signal.Direction))
+            {
+                reason = block.State switch
+                {
+                    LineBlockState.Neutral => $"{block.TrackSectionCode}: előbb kérd a {block.Code.ToLowerInvariant()} blokk kifelé menetirányát a blokknyílnál.",
+                    LineBlockState.OutboundRequestPending => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé iránykérelme jóváhagyásra vár.",
+                    LineBlockState.InboundRequestPending => $"{block.TrackSectionCode}: befelé iránykérés érkezett; az ellenirányú kijárat nem engedélyezhető.",
+                    LineBlockState.InboundGranted => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk befelé menethez van engedélyezve.",
+                    LineBlockState.OutboundOccupied => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé foglalt.",
+                    LineBlockState.InboundOccupied => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk befelé foglalt; az ellenirány védett.",
+                    _ => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé iránykérelme még nem kapott jóváhagyást."
+                };
                 return false;
             }
         }
@@ -1220,6 +1395,34 @@ public sealed class DispatchEngine : BindableBase
     {
         TrackSection? section = TrackSections.FirstOrDefault(item => item.Code == sectionCode);
         return section != null && Trains.Any(train => Occupies(train, section));
+    }
+
+    private void UpdateLineBlockOccupancy()
+    {
+        bool changed = false;
+        foreach (LineBlock block in LineBlocks)
+        {
+            Train? occupyingTrain = Trains.FirstOrDefault(train =>
+                TrackSections.FirstOrDefault(section => section.Code == block.TrackSectionCode) is { } section &&
+                Occupies(train, section));
+            if (occupyingTrain != null)
+            {
+                if (!block.IsOccupied || block.FlowDirection != occupyingTrain.Direction)
+                {
+                    block.MarkOccupied(occupyingTrain.Direction);
+                    Log($"{block.Code}: a blokk a vonat teljes hosszával foglalt.", "warning");
+                    changed = true;
+                }
+            }
+            else if (block.IsOccupied)
+            {
+                block.Clear();
+                Log($"{block.Code}: a vonat teljesen kiürítette az egyvágányú blokkot.", "success");
+                changed = true;
+            }
+        }
+
+        if (changed) RefreshPendingRouteStatus();
     }
 
     private string TurnoutBlockReason(Turnout turnout)
