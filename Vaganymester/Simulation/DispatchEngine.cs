@@ -186,6 +186,13 @@ public sealed class DispatchEngine : BindableBase
         {
             if (Set(ref _safetyEnabled, value))
             {
+                if (value)
+                {
+                    _outboundBlockRequestRemaining.Clear();
+                    foreach (LineBlock block in LineBlocks) block.Clear();
+                    SelectedLineBlock = null;
+                    RefreshPendingRouteStatus();
+                }
                 Log(value
                     ? "Biztonságos üzem: vágányút-ellenőrzés BE."
                     : "FIGYELEM! A biztonsági vágányút-ellenőrzés KIKAPCSOLVA.", value ? "success" : "danger");
@@ -642,6 +649,12 @@ public sealed class DispatchEngine : BindableBase
 
     private void ProgressOutboundBlockRequests(double dt)
     {
+        if (SafetyEnabled)
+        {
+            _outboundBlockRequestRemaining.Clear();
+            return;
+        }
+
         bool grantedAny = false;
         foreach (var (code, remaining) in _outboundBlockRequestRemaining.ToList())
         {
@@ -1399,6 +1412,8 @@ public sealed class DispatchEngine : BindableBase
 
     private void UpdateLineBlockOccupancy()
     {
+        if (SafetyEnabled) return;
+
         bool changed = false;
         foreach (LineBlock block in LineBlocks)
         {
