@@ -137,7 +137,8 @@ public sealed class DispatchEngine : BindableBase
     public string SelectedRouteSummary => HasSelectedRoute
         ? IsSelectedRouteWithdrawal
             ? $"VISSZAVONÁS · {RouteStartSignal!.Code}  →  {SelectedRouteDestinationCode}"
-            : $"{RouteStartSignal!.Code}  →  {SelectedRouteDestinationCode}"
+            : $"{RouteStartSignal!.Code}  →  {SelectedRouteDestinationCode}" +
+              (ExitBlockWaitReason(RouteStartSignal) is string wait ? $"\n{wait}" : "")
         : RouteStartSignal != null ? $"{RouteStartSignal.Code}  →  cél kiválasztása" : "";
     public string RouteInteractionHint => HasSelectedRoute
         ? IsSelectedRouteWithdrawal ? "A kijelölt útvonal visszavonásra kész" :
@@ -411,6 +412,12 @@ public sealed class DispatchEngine : BindableBase
         LineExits.Add(new LineExit("KE-KI", "Keleti vonali kijárat", "VONAL →", 1090, 167));
         LineBlocks.Add(new LineBlock("NYUGAT", "Nyugati egyvágányú blokk", "S0", -1, 120, 168));
         LineBlocks.Add(new LineBlock("KELET", "Keleti egyvágányú blokk", "S7", +1, 1022, 168));
+        foreach (LineBlock block in LineBlocks)
+            block.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(LineBlock.State) && HasSelectedRoute)
+                    Raise(nameof(SelectedRouteSummary));
+            };
 
         Turnouts.Add(new Turnout("W1", "Nyugati váltó", 305, 48, hardcoreDisplay: !SafetyEnabled));
         Turnouts.Add(new Turnout("W2", "Keleti váltó", 800, 48, hardcoreDisplay: !SafetyEnabled));
@@ -609,6 +616,23 @@ public sealed class DispatchEngine : BindableBase
         if (block.State == LineBlockState.Neutral)
         {
             RequestOutboundBlockDirection(block);
+            return;
+        }
+
+        if (block.State is LineBlockState.OutboundRequestPending or LineBlockState.OutboundGranted)
+        {
+            if (IsTrackSectionOccupied(block.TrackSectionCode) || _routeReservations.ContainsValue(block.Code))
+            {
+                SystemMessage = $"{block.Code}: foglalt blokk vagy lezárt kijárati menet miatt az irány nem vonható vissza.";
+                return;
+            }
+
+            _outboundBlockRequestRemaining.Remove(block.Code);
+            block.Clear();
+            SystemMessage = $"{block.Code}: a fel nem használt kifelé menetirány visszavonva.";
+            Log(SystemMessage);
+            RefreshPendingRouteStatus();
+            ProcessWaitingTrains();
             return;
         }
 
@@ -1054,6 +1078,13 @@ public sealed class DispatchEngine : BindableBase
         }
         PendingRoute routePlan = plan!;
 
+        if (ExitBlockWaitReason(start) is string blockReasonForExit)
+        {
+            SystemMessage = $"{start.Code} → {destinationCode}: {blockReasonForExit}";
+            Log(SystemMessage, "warning");
+            return false;
+        }
+
         if (!SafetyEnabled && routePlan.RequiresClearTrack && IsBusy(routePlan.Section))
         {
             SystemMessage = $"{start.Code} → {destinationCode}: a fogadó {routePlan.Section} foglalt; a vágányút nem lett lefoglalva.";
@@ -1267,6 +1298,14 @@ public sealed class DispatchEngine : BindableBase
         UpdateTurnoutLocks();
     }
 
+    private string? ExitBlockWaitReason(Signal signal)
+    {
+        if (SafetyEnabled || signal.Track < 0) return null;
+        LineBlock block = LineBlocks.First(item => item.OutboundDirection == signal.Direction);
+        if (block.IsGrantedFor(signal.Direction)) return null;
+        return $"{block.TrackSectionCode} ({block.Code}): {block.StateText}. A kijárathoz szabad blokk és jóváhagyott kifelé menetirány szükséges.";
+    }
+
     private bool CanClearSignal(Signal signal, out string reason)
     {
         string destination = DestinationFor(signal);
@@ -1282,23 +1321,10 @@ public sealed class DispatchEngine : BindableBase
             }
         }
 
-        if (!SafetyEnabled && (signal.Code is "V1-N" or "V2-N" or "V1-K" or "V2-K"))
+        if (ExitBlockWaitReason(signal) is string blockReason)
         {
-            LineBlock block = LineBlocks.First(item => item.OutboundDirection == signal.Direction);
-            if (!block.IsGrantedFor(signal.Direction))
-            {
-                reason = block.State switch
-                {
-                    LineBlockState.Neutral => $"{block.TrackSectionCode}: előbb kérd a {block.Code.ToLowerInvariant()} blokk kifelé menetirányát a blokknyílnál.",
-                    LineBlockState.OutboundRequestPending => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé iránykérelme jóváhagyásra vár.",
-                    LineBlockState.InboundRequestPending => $"{block.TrackSectionCode}: befelé iránykérés érkezett; az ellenirányú kijárat nem engedélyezhető.",
-                    LineBlockState.InboundGranted => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk befelé menethez van engedélyezve.",
-                    LineBlockState.OutboundOccupied => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé foglalt.",
-                    LineBlockState.InboundOccupied => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk befelé foglalt; az ellenirány védett.",
-                    _ => $"{block.TrackSectionCode}: a {block.Code.ToLowerInvariant()} blokk kifelé iránykérelme még nem kapott jóváhagyást."
-                };
-                return false;
-            }
+            reason = blockReason;
+            return false;
         }
 
         if (Trains.Any(t => Occupies(t, destination) || t.PendingSection == destination))
