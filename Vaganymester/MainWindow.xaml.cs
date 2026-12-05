@@ -136,6 +136,7 @@ public partial class MainWindow : Window
         ArcadeWestTurnoutNode.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         ArcadeEastTurnoutNode.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         LineExitsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
+        HardcoreLineBlocksLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeTurnoutsLayer.Visibility = hardcore ? Visibility.Collapsed : Visibility.Visible;
         HardcoreTurnoutsLayer.Visibility = hardcore ? Visibility.Visible : Visibility.Collapsed;
         ArcadeWestSectionLabel.Visibility = Visibility.Collapsed;
@@ -511,6 +512,18 @@ public partial class MainWindow : Window
         if (sender is Button { Tag: LineExit lineExit }) Engine.SelectLineExitOnMap(lineExit);
     }
 
+    private void LineBlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: LineBlock block }) Engine.SelectLineBlockOnMap(block);
+        UpdateRouteCommandArea();
+    }
+
+    private void ApproveBlockRequest_Click(object sender, RoutedEventArgs e)
+    {
+        Engine.ApproveSelectedBlockRequest();
+        UpdateRouteCommandArea();
+    }
+
     private static ContextMenu CreateObjectMenu(Button button, string code, string description)
     {
         var menu = new ContextMenu
@@ -574,6 +587,8 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(DispatchEngine.HasSelectedRoute) or
             nameof(DispatchEngine.IsRouteCommandArmed) or
             nameof(DispatchEngine.IsSelectedRouteWithdrawal) or
+            nameof(DispatchEngine.CanApproveSelectedBlockRequest) or
+            nameof(DispatchEngine.HasPendingIncomingBlockRequest) or
             nameof(DispatchEngine.RouteStartSignal) or
             nameof(DispatchEngine.SelectedRouteDestinationCode) or
             nameof(DispatchEngine.PendingRouteStatusText))
@@ -584,9 +599,15 @@ public partial class MainWindow : Window
     {
         bool hardcore = !Engine.SafetyEnabled;
         bool hasPair = hardcore && Engine.HasSelectedRoute;
-        RouteCommandPanel.Visibility = hasPair ? Visibility.Visible : Visibility.Collapsed;
-        MapHint.Visibility = hasPair ? Visibility.Collapsed : Visibility.Visible;
-        MapHint.Text = hardcore ? Engine.RouteInteractionHint : "Kattints egy vonatra az utastér megnyitásához!";
+        bool approvingBlockRequest = hardcore && Engine.CanApproveSelectedBlockRequest;
+        RouteCommandPanel.Visibility = hasPair && !approvingBlockRequest ? Visibility.Visible : Visibility.Collapsed;
+        BlockCommandPanel.Visibility = approvingBlockRequest ? Visibility.Visible : Visibility.Collapsed;
+        MapHint.Visibility = hasPair || approvingBlockRequest ? Visibility.Collapsed : Visibility.Visible;
+        MapHint.Text = !hardcore
+            ? "Kattints egy vonatra az utastér megnyitásához!"
+            : Engine.HasPendingIncomingBlockRequest
+                ? "Kattints a villogó blokknyílra a befelé iránykérés jóváhagyásához."
+                : Engine.RouteInteractionHint;
         PendingRouteStatusDisplay.Visibility = hardcore && !string.IsNullOrWhiteSpace(Engine.PendingRouteStatusText)
             ? Visibility.Visible
             : Visibility.Collapsed;
