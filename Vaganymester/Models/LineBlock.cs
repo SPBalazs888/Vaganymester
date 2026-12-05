@@ -70,7 +70,9 @@ public sealed class LineBlock : BindableBase
 
     public Brush SelectionBorderBrush => IsSelected ? Brushes.DeepSkyBlue : Brushes.SlateGray;
     public Thickness SelectionBorderThickness => IsSelected ? new Thickness(2) : new Thickness(1);
-    public string ToolTipText => $"{Description} · {StateText}";
+    public string ToolTipText => State is LineBlockState.OutboundRequestPending or LineBlockState.OutboundGranted
+        ? $"{Description} · {StateText}. Kattints a fel nem használt menetirány visszavonásához."
+        : $"{Description} · {StateText}";
 
     public LineBlock(string code, string description, string trackSectionCode, int outboundDirection,
         double canvasLeft, double canvasTop)
